@@ -191,6 +191,12 @@ module bag_apb2ahb #(
 
   logic [PAddrWidth-1:0] xfer_addr;
   assign xfer_addr   = bytes_q ? word + PAddrWidth'(byte_idx) : word;
+  // The AHB address is the low HAddrWidth bits: as generated, the bridge window less
+  // AddrOffset fits in them (BRIDGE-WINDOW-RANGE), so the bits above are always 0.
+  if (PAddrWidth > HAddrWidth) begin : gen_addr_msb
+    logic unused_addr;
+    assign unused_addr = ^xfer_addr[PAddrWidth-1:HAddrWidth];
+  end
 
   assign htrans_o    = s_q == HAddr ? 2'b10 : 2'b00;  // NONSEQ : IDLE
   assign haddr_o     = HAddrWidth'(xfer_addr);

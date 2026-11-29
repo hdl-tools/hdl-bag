@@ -13,7 +13,7 @@ from hdl_bag.cli import main
 from hdl_bag.flows import lint
 from hdl_bag.gen import generate, include_dirs, sources
 from hdl_bag.ir import resolve
-from hdl_bag.regress.dsl import APB3_NA, AXIL_NA, Cfg
+from hdl_bag.regress.dsl import AHB_MASTER_NA, AHB_SLAVE_NA, APB3_NA, APB4_NA, AXIL_NA, Cfg
 from hdl_bag.regress.generate import check, random_config
 
 # What each seed draws, pinned so a generator change that moves them shows here.
@@ -76,6 +76,41 @@ def test_a_bridge_into_axi_onto_a_narrower_address_fabric_lints_clean(tmp_path: 
     c.region("b0", "win", 0x4000_0000, 0x1000).region("s0", "r0", 0x4000_0000, 0x1000)
     c.decode("m0", "PSLVERR").decode("b0", "DECERR")
     c.option("m0", **APB3_NA).option("b0", **AXIL_NA).option("s0", **AXIL_NA)
+    _, result = check(c, tmp_path)
+    assert [f.message for f in result.errors] == []
+    out = generate(resolve(result), tmp_path / "out", tmp_path)
+    report = lint(sources(out), out.top, out.root, tools=out.lint_tools, incdirs=include_dirs(out))
+    assert [f.format() for f in report.unwaived] == []
+
+
+@pytest.mark.eda
+@pytest.mark.parametrize(
+    ("template", "up_addr"), [("bag_ahb2apb", 32), ("bag_ahb2apb", 48), ("bag_apb2ahb", 32)]
+)
+def test_an_ahb_apb_bridge_onto_a_narrower_address_fabric_lints_clean(
+    tmp_path: Path, template: str, up_addr: int
+) -> None:
+    """Review of #249: bag_apb2ahb (HAddrWidth'(xfer_addr)) drops the address bits above the
+    downstream width as bag_hs_axi_mst did, with no sink for them. bag_ahb2apb
+    (PAddrWidth'(sub_addr)) passed at 32 bits only because its lane computation reads
+    sub_addr[31:0]; with a 48-bit AHB address bits 47:32 were unread (review of #251). A
+    4 KB window behind pass-through N onto a fabric with 16 address bits (it fits,
+    BRIDGE-WINDOW-RANGE)."""
+    c = Cfg("narrow", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    if template == "bag_ahb2apb":
+        c.fabric("u", "AHB-Lite", 32, up_addr, "D0").fabric("d", "APB4", 32, 16, "D0")
+        c.master("m0", "AHB-Lite", 32, up_addr, "D0").slave("s0", "APB4", 32, 12, "D0")
+        c.decode("m0", "HRESP_ERROR").decode("b0", "PSLVERR")
+        c.option("m0", **AHB_MASTER_NA).option("b0", **APB4_NA).option("s0", **APB4_NA)
+    else:
+        c.fabric("u", "APB4", 32, up_addr, "D0").fabric("d", "AHB-Lite", 32, 16, "D0")
+        c.master("m0", "APB4", 32, up_addr, "D0").slave("s0", "AHB-Lite", 32, 12, "D0")
+        c.decode("m0", "PSLVERR").decode("b0", "HRESP_ERROR")
+        c.option("m0", **APB4_NA).option("b0", **AHB_MASTER_NA).option("s0", **AHB_SLAVE_NA)
+    c.bridge("b0", 0x4000_0000, pass_through=False, template=template)
+    c.link("m0", "u", 0).link("u", "b0", 0).link("b0", "d", 0).link("d", "s0", 0)
+    c.region("b0", "win", 0x4000_0000, 0x1000).region("s0", "r0", 0x4000_0000, 0x1000)
     _, result = check(c, tmp_path)
     assert [f.message for f in result.errors] == []
     out = generate(resolve(result), tmp_path / "out", tmp_path)
