@@ -202,6 +202,12 @@ module bag_ahb2apb #(
 
   assign sub_addr = req_addr_q + HAddrWidth'(32'(cnt_q) * PBytes);
   assign lane     = (32'(sub_addr) % HBytes) / PBytes;
+  // The APB address is the low PAddrWidth bits: as generated, the bridge window less
+  // AddrOffset fits in them (BRIDGE-WINDOW-RANGE), so the bits above are always 0.
+  if (HAddrWidth > PAddrWidth) begin : gen_addr_msb
+    logic unused_addr;
+    assign unused_addr = ^sub_addr[HAddrWidth-1:PAddrWidth];
+  end
 
   always_ff @(posedge pclk_i or negedge prst_ni) begin
     if (!prst_ni) begin
