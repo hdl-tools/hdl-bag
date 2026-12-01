@@ -58,7 +58,7 @@ from tool_specs import (
 )
 
 # ADR-0012, "Homebrew build dependencies for Verilator on macOS".
-BREW_BUILD_DEPS = ("autoconf", "automake", "bison", "flex", "help2man")
+BREW_BUILD_DEPS = ("autoconf", "bison", "flex", "help2man")
 
 # A stalled connection must not hang the install for ever, and nor must a wedged tool.
 DOWNLOAD_TIMEOUT_S = 60

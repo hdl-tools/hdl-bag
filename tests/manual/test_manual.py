@@ -51,10 +51,10 @@ M9  Only the packages in PACKAGES are loaded, so the manual builds the same with
     without it `--formal` prints with a dash that cannot be copied.
 M10 The `.tex` files and the examples are ASCII, and contain no TODO, TBD, FIXME or XXX.
 M11 `.github/workflows/manual.yml` builds the PDF on pull requests and pushes to main that
-    touch `docs/manual/**` or the workflow, and on workflow_dispatch and workflow_call; on
-    ubuntu-24.04 with TeX Live from apt (lmodern named), with
-    `latexmk -pdf -interaction=nonstopmode -halt-on-error hdl-bag.tex`, failing when the
-    log reports an undefined or multiply defined reference, and uploading `hdl-bag.pdf` as
+    touch `docs/manual/**` or the workflow, and on workflow_dispatch only (it has no workflow_call
+    trigger, because no workflow calls it); on ubuntu-24.04 with TeX Live from apt (lmodern
+    named), with `latexmk -pdf -interaction=nonstopmode -halt-on-error hdl-bag.tex`, failing
+    when the log reports an undefined or multiply defined reference, and uploading `hdl-bag.pdf` as
     the artifact `hdl-bag-manual`. Only actions/checkout and actions/upload-artifact. LaTeX
     build products are ignored by git.
 M12 Tool versions. Every version the manual prints is the pinned one: the table of
@@ -352,11 +352,12 @@ def test_ci_builds_the_pdf() -> None:
     """M11."""
     flow = (transcript.REPO / ".github" / "workflows" / "manual.yml").read_text(encoding="utf-8")
     for needed in ("docs/manual/**", ".github/workflows/manual.yml", "workflow_dispatch:",
-                   "workflow_call:", "ubuntu-24.04", "lmodern",
+                   "ubuntu-24.04", "lmodern",
                    "latexmk -pdf -interaction=nonstopmode -halt-on-error hdl-bag.tex",
                    "undefined references", "name: hdl-bag-manual",
                    "path: docs/manual/hdl-bag.pdf"):  # fmt: skip
         assert needed in flow, needed
+    assert "workflow_call" not in flow
     actions = set(re.findall(r"uses:\s*([\w-]+/[\w-]+)@", flow))
     assert actions <= {"actions/checkout", "actions/upload-artifact"}
     ignore = (transcript.REPO / ".gitignore").read_text(encoding="utf-8")
