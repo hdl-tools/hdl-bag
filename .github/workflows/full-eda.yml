@@ -1,9 +1,6 @@
 name: full-eda
 
-# The full EDA list on a pull request when the full-eda label is added. pr.yml then runs the
-# full list on every later push to that pull request too. This is a separate workflow so that
-# adding any other label never posts a second, skipped `eda` check on the commit (a skipped
-# job here is named `full-eda`, which nothing requires).
+# ADR-0011, "Full-EDA label workflow separate from pr.yml".
 
 on:
   pull_request:
@@ -18,8 +15,8 @@ jobs:
     uses: ./.github/workflows/eda-shards.yml
     with:
       marks: eda and not deep
-      shards: 12  # about 373 minutes of tests no longer fit 4 jobs of 30 minutes (PR 6)
-      timeout-minutes: 40  # its slowest job took 24 minutes
+      shards: 12  # ADR-0011, "EDA test sizing, shard counts and timeouts".
+      timeout-minutes: 40  # ADR-0011, "EDA test sizing, shard counts and timeouts".
     permissions:
       contents: read
       packages: read

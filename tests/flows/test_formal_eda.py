@@ -99,8 +99,7 @@ GENERATED_JOBS = [
     ("axi_shared_one", ("decode", "protocol", "reset", "route_bus")),
     ("ahb_single", ("decode", "protocol", "reset", "route_ahb")),
 ]  # fmt: skip
-# Jobs of those configs the formal corpus runs instead, task by task, placed by measured time
-# (D83: axi_shared_one's protocol job, on one clock for 16 edges since 76a2fd8, passed 600 s).
+# ADR-0009, "The formal corpus runs the axi_shared_one protocol job".
 IN_CORPUS = {("axi_shared_one", "protocol")}
 
 

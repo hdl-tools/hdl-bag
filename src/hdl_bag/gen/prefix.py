@@ -32,20 +32,8 @@ from hdl_bag.templates.sources import VENDOR, vendored_includes
 _RTL = (".sv", ".v", ".svh", ".vh")
 _UPSTREAM = (f"{VENDOR}/", "formal/vendor/zipcpu/")
 
-# One alternative per kind of token, so each token is classified once, by where it stands, and
-# looked up in exactly one map: the path of an include in the header map, the operand of a
-# define, ifdef, ifndef, elsif or undef and a macro reference in the macro map, a bare identifier
-# in the unit map. Macros and identifiers are separate namespaces, so a macro and a unit of one
-# spelling are each renamed once. It is one pass on purpose: a second pass would see the first's
-# output, and a unit named <prefix>_<other unit> would be prefixed twice. Comments and strings
-# come first so nothing inside them is touched.
-#
-# Two known limits, neither present in the trees BAG vendors:
-#   \\\S+ skips an escaped identifier, but IEEE 1800-2017 5.6.1 says \axi_cut<space> *is* axi_cut,
-#   so a reference written that way is missed. Skipping is the safer of the two wrong answers.
-#   Token pasting (x``FOO) is skipped whole, so a macro or unit name built by pasting is never
-#   renamed. The packaged tree pastes 483 tokens on 210 lines, but only formal-argument names
-#   and fragments (__lhs``__lhs_sep``id), none of them a macro or unit name; a test asserts it.
+# ADR-0006, "Single-pass prefix rewriting".
+# ADR-0006, "Known limits of prefix rewriting".
 _TOKEN = re.compile(
     r"//[^\n]*|/\*.*?\*/"
     r"|(?P<inc>`include[ \t]+\")(?P<path>[^\"\n]+)\""

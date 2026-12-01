@@ -215,8 +215,7 @@ def generate(spec: Spec, outdir: Path, spec_dir: Path, style: str | None = None)
     for fmt in (SDC, XDC):
         text = cdc_constraints(spec, netlist, fmt, banner)
         _write(outdir, f"constraints/{spec.project.name}_cdc.{fmt}", text, written)
-    # The tests drive the fabrics through the top, so a user-supplied fabric, whose behaviour
-    # BAG does not know, has none (D8).
+    # ADR-0006, "Tests and formal are skipped for user-supplied fabrics".
     opaque = any((m := registry.get(t)) and m.opaque for t in used)
     tests = None
     if spec.project.outputs.tests and not opaque:
@@ -229,7 +228,7 @@ def generate(spec: Spec, outdir: Path, spec_dir: Path, style: str | None = None)
         shim = render_ready_shim(spec, lint_top, top_text, user_header)
         if shim is not None:
             _write(outdir, f"tests/{ready_shim_module(lint_top)}.sv", shim, written)
-    # Formal proves the fabrics' behaviour, so a user-supplied fabric has none either (D8).
+    # ADR-0006, "Tests and formal are skipped for user-supplied fabrics".
     sby: tuple[str, ...] = ()
     if spec.project.outputs.formal and not opaque:
         from hdl_bag.formal_gen import render_formal, vendored_files

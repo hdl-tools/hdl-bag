@@ -102,9 +102,7 @@ def _expected_delta(sheet: str, coord: str, old: object, new: object) -> bool:
     if _cleanup_delta(sheet, coord, old, new):
         return True
     if sheet == "Memory_Map" and coord[0] == "M" and isinstance(old, str) and isinstance(new, str):
-        # MM-SMALL-AHB (#223, PR 231): the Check column flags an AHB-Lite region under 1 KB
-        # before the 4 KB warning, and its help names it. D114: the 4 KB warning is for AXI
-        # fabrics only, as MM-SMALL-AXI.
+        # ADR-0001, "MM-SMALL-AHB flags AHB-Lite regions under 1 KB".
         r = coord[1:]
         lookup = f'IFERROR(INDEX(Fabrics!$B$5:$B$60,MATCH(I{r},Fabrics!$A$5:$A$60,0)),"?")'
         ahb = f'IF(AND({lookup}="AHB-Lite",K{r}<1024),"AHB < 1 KB",'

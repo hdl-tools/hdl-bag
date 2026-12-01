@@ -87,8 +87,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag \
             --title "${GITHUB_REF_NAME}" --notes-file release-notes/notes.md
 
-  # :main moves, so the image this release was validated against is pinned by re-tagging the
-  # manifest behind :main (both architectures) with the git tag. Server side: no rebuild.
+  # ADR-0011, "Release image pinning by re-tagging".
   pin-tools-image:
     needs: [publish]
     runs-on: ubuntu-24.04
@@ -97,9 +96,7 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
-      # :main is the image of main's tools.lock and tools/Dockerfile. Comparing two commits' trees
-      # needs only those two commits, so a depth-1 checkout and a depth-1 fetch of main suffice.
-      # The comparison is by path: a tag on main's tip, or on a commit that differs elsewhere, passes.
+      # ADR-0011, "Release image pinning by re-tagging".
       - name: Refuse to pin an image the tagged commit was not built against
         run: |
           git fetch --depth=1 origin main

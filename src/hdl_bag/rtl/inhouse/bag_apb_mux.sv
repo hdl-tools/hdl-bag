@@ -126,10 +126,7 @@ module bag_apb_mux #(
     end
   end
 
-  // Towards the master (D61): PREADY is steady high while PSEL is low (including in reset,
-  // where masters hold PSEL low), so it never follows the address decode or a slave while
-  // idle; PSLVERR only in the access phase of a completing transfer, as AMBA recommends, so a
-  // master never sees a stray error.
+  // ADR-0004, "APB mux response towards the master".
   assign s_pready_o  = ~s_psel_i | rsp_ready;
   assign s_pslverr_o = s_psel_i & s_penable_i & rsp_ready & rsp_err;
 

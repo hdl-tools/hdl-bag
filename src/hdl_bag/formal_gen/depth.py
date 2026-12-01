@@ -37,7 +37,7 @@ PATH_EDGES = 8
 PATH_EDGES_PER_HOP = 4
 PATH_EDGES_PER_HALVING = 2
 CDC_STEPS = 8
-COVER_MARGIN = (3, 2)  # D116: cover tasks at 1.5x the path depth
+COVER_MARGIN = (3, 2)  # ADR-0008, "Bounded depth for the protocol checkers".
 
 
 def reaching(spec: Spec) -> dict[tuple[str, str], set[str]]:

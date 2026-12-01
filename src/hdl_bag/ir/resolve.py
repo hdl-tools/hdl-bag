@@ -363,8 +363,7 @@ def _adapters_and_placement(
             else "slave"
         )
         index = chain.index(a.name) if side == "master" else len(chain) - 1 - chain.index(a.name)
-        # D102: 'with port' is beside the port: a bridge end's adapter goes with its bridge;
-        # a master or slave is exposed at the top, so its adapter stays there.
+        # ADR-0002, "Adapter placement for the with-port default".
         if default == "with fabric":
             near = home[a.fabric]
         elif default == "with port" and ctx.kinds.get(a.port) == "bridge":

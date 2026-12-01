@@ -115,7 +115,7 @@ module bag_addr_decode #(
       for (int unsigned m = 0; m < NoMasters; m++) begin
         for (int unsigned s = 0; s < NoSlaves; s++) begin
           if (to_default && mst_i[m] && DefaultSlave[m] == s) begin
-            // D32: a denial never reaches the slave that denied it; answer with an error.
+            // ADR-0001, "A denied access never reaches the slave that denied it".
             if (deny && hit[s]) err_o = 1'b1;
             else sel_o[s] = 1'b1;
           end

@@ -30,8 +30,7 @@ from hdl_bag.ir import Spec
 from hdl_bag.protocols import tie_value
 
 ERROR_WORD = 8  # region end - 8 answers with a slave error
-# HPROT of the AHB-Lite masters' plain traffic: cacheable, so AxCACHE[1] is high behind
-# bag_ahb2axi and no converter refuses it (D104). The route test draws every other value.
+# ADR-0003, "Plain traffic HPROT that no converter refuses".
 TRAFFIC_HPROT = 0b1011
 
 
@@ -223,9 +222,9 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
     # of its width, also behind its pc onto AXI4 (seed 202611200006); each bus caps it at its
     # width (so a split makes transfers of the narrow bus's width); an AXI4-Lite bus sets its own.
     # (hi - lo is the transfer for what _read_cover gives: 4 for an AXI4 master, a Lite beat.)
-    # shortcut: a split's transfers are taken to stay narrow; an upsizer would merge a split
+    # A split's transfers are taken to stay narrow; an upsizer would merge a split
     # burst whose start is not aligned to it (not reachable while AXI4 buses are 32 bits or
-    # more and apb2axi issues single beats), revisit if narrower AXI4 buses are allowed.
+    # more and apb2axi issues single beats), so revisit this if narrower AXI4 buses are allowed.
     m = next(x for x in spec.masters if x.name == master)
     # The bytes the read really carries (an APB or AHB master narrower than the word sends
     # only its width), its bytes per transfer now, and how often each beat's bytes are read.
@@ -247,8 +246,7 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
         # as transfers of its width, each decoded on its own address: one past every region
         # misses, and the merged response is an error (#216, shrunk 202611200006). An AXI4
         # fabric decodes a burst once (bag_axi_guard), so its beats follow the first (review
-        # of #226). shortcut: a transfer another slave takes is not modelled (that slave is
-        # not expected to see it); revisit if a config packs regions smaller than a beat.
+        # of #226).
         beat = fabric.data_width // 8
         first = (addr + lo) // beat * beat
         end = addr + (hi if sent is None else min(hi, lo + sent))
@@ -299,7 +297,7 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
                 t = min(size, fabric.data_width // 8)
                 lo = min(lo, (addr + lo) // t * t - addr)
                 start = min(lo, 0)  # seed 202611240029
-            # An APB3 bus has no PPROT: what crosses it is non-secure from there on (D28).
+            # ADR-0005, "APB3 traffic is non-secure from the bus on".
             nonsec = nonsec or prot_tied(spec, b.name) or fabric.protocol == "APB3"
             masked = masked or pslverr_tied(spec, b.name)
             crossed.append(b.name)
@@ -898,7 +896,7 @@ def reads_per_word(spec: Spec, m: Any, exp: Outcome, covered: int = 0) -> int:
     narrow = min(widths)
     after = max(widths[widths.index(narrow) :])
     # And each AXI4-Lite re-widening on the way multiplies the reads of a beat (EXP.reads), even
-    # one before the narrowest bus (seed 202611280008). shortcut: not multiplied by a slave word
+    # one before the narrowest bus (seed 202611280008). It is not multiplied by a slave word
     # wider than the beat (a generator seed 206 upsizer reads it once per beat); revisit if a
     # seed reads such a word more often.
     return max(1, exp.word_bytes // (narrow // 8),

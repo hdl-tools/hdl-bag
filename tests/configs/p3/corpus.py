@@ -48,7 +48,7 @@ def _xbar_rules(c: Cfg, proto: str, na: dict[str, str]) -> Cfg:
     # dbg's writes to the read-only rom are denied by its own default slave (D32: error).
     c.decode("dbg", "default-slave", default="rom")
     c.access("dma", "rom", "-")  # DMA cannot reach the ROM
-    c.access("cpu", "regs", "RO")  # the CPU may only read the registers
+    c.access("cpu", "regs", "RO")
     for p in ("cpu", "dma", "dbg", "mem", "rom", "regs"):
         c.option(p, **na)
     return c

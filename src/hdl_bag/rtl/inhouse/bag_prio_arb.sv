@@ -6,10 +6,8 @@
 //
 // FixedPrio = 0: exactly rr_arb_tree with LockIn = 1 (round robin).
 // FixedPrio = 1: the lowest requesting index wins (rr_arb_tree with ExtPrio and rr_i = '0
-//   selects the left input whenever it requests). rr_arb_tree forbids LockIn with ExtPrio,
-//   so the lock is kept here: once a request is presented but not granted (req_o & !gnt_i),
-//   only that input may request until it is granted, so the payload stays stable as AXI
-//   requires and as the muxes' W-routing FIFOs assume.
+//   selects the left input whenever it requests).
+// ADR-0004, "Fixed priority arbiter keeps its lock".
 //
 // Ports and the parameters the muxes set keep rr_arb_tree's names.
 

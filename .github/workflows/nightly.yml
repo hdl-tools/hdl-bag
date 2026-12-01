@@ -72,8 +72,7 @@ jobs:
       packages: read
 
   prep:
-    # The night's seed base, computed once: a rerun of failed jobs reuses this output, so it
-    # draws the same seeds even on another day (PR 6 review).
+    # ADR-0011, "Nightly seed base computed once".
     runs-on: ubuntu-24.04
     outputs:
       base: ${{ steps.base.outputs.base }}
@@ -256,9 +255,7 @@ jobs:
           name: nightly-report
           path: out/report/nightly.md
   mutmut:
-    # D112: report only. The survivors are test gaps to triage, not failures, so this job
-    # passes whatever they are, and the night's result below does not wait for it. Its limit is
-    # inside the step (timeout), so a run cut short still reports what it had.
+    # ADR-0010, "Report-only mutation testing of the checks".
     if: ${{ !inputs.regress_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350

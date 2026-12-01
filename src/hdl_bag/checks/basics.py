@@ -112,8 +112,7 @@ def check_wrapper_settings(ctx: Context) -> None:
     if c := get("Parameter package"):
         ctx.name(c)
     if (c := get("File header")) and (v := ctx.text(c)):
-        # Its text goes into every output, so it must come from the workbook's folder, as the
-        # manual says; resolve() also catches an absolute path on every platform (D123).
+        # ADR-0001, "File header confined to the workbook folder".
         if not (ctx.base_dir / v).resolve().is_relative_to(ctx.base_dir.resolve()):
             ctx.report(
                 "WRAP-FILE-HEADER",

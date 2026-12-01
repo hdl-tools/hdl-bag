@@ -13,17 +13,13 @@ on:
       - "docs/manual/**"
       - ".github/workflows/manual.yml"
   workflow_dispatch:
-  # The release workflow (Phase 6) calls this one to build the PDF it publishes.
-  workflow_call:
 
 permissions:
   contents: read
 
-# In a called workflow, github.workflow is the name of the caller, so a release run has its
-# own group and is never cancelled by a push.
 concurrency:
-  group: manual-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.workflow == 'manual' }}
+  group: manual-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pdf:

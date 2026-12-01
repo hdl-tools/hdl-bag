@@ -11,7 +11,6 @@ package:
 
 dependencies:
   axi: { git: "https://github.com/pulp-platform/axi.git", version: "=0.39.11" }
-  # Exact pins: the minimum each dependency asks for (axi v0.39.11 needs common_cells
-  # ^1.39.0; common_cells 1.39.0 needs tech_cells_generic ^0.2.11).
+  # ADR-0012, "Exact pins for the Bender dependencies".
   common_cells: { git: "https://github.com/pulp-platform/common_cells.git", version: "=1.39.0" }
   tech_cells_generic: { git: "https://github.com/pulp-platform/tech_cells_generic.git", version: "=0.2.11" }

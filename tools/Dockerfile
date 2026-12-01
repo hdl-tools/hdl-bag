@@ -9,11 +9,7 @@
 # table. The build context is the repository root (see .dockerignore), because that is where
 # the installer and tools.lock live.
 #
-# Built for linux/amd64 and linux/arm64, the latter so it runs natively on an Apple Silicon
-# Mac -- which is the only way to get the pinned Verilator there, since it cannot be built
-# on macOS itself (#132). There is deliberately no TARGETARCH plumbing: the installer reads
-# the architecture of the container it is running in, so the same commands do the right
-# thing on either.
+# ADR-0012, "Tools image targets two architectures without TARGETARCH".
 
 ARG UBUNTU_VERSION=24.04
 
@@ -24,9 +20,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         autoconf bison build-essential ca-certificates flex git help2man libfl-dev \
         libfl2 perl python3 zlib1g-dev ccache \
     && rm -rf /var/lib/apt/lists/*
-# Only the installer and this one ARG are inputs to this stage, so bumping any other pin
-# still reuses the cached Verilator build instead of spending twenty minutes on it. That is
-# why the version arrives through --set rather than by copying tools.lock in.
+# ADR-0012, "Verilator stage cache isolation".
 COPY scripts/tool_specs.py scripts/install_tools.py /install/
 RUN python3 /install/install_tools.py --lock - --prefix /opt \
         --set VERILATOR_VERSION=${VERILATOR_VERSION} verilator
@@ -78,8 +72,7 @@ RUN python3 /install/install_tools.py --lock - --prefix /opt \
 RUN python3 /install/install_tools.py --lock - --prefix /opt \
         --digests /install/tools.sha256 --set BENDER_VERSION=${BENDER_VERSION} bender
 
-# uv keeps its own installer: it drops both uv and uvx, and swapping it for the release
-# archive risks shipping an image without uvx for no gain here.
+# ADR-0012, "uv keeps its own installer in the tools image".
 RUN curl -fsSL "https://astral.sh/uv/${UV_VERSION}/install.sh" | env UV_INSTALL_DIR=/usr/local/bin sh \
     && uv python install ${PYTHON_VERSION}
 

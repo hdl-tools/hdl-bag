@@ -174,16 +174,14 @@ def test_gate_lint_and_compile(config: str, style: str) -> None:
         compile_design(files, out.top, root, incdirs=inc, build=False),
     ):
         assert report.ok, report.format()
-    # A waiver must be a decision: a change fails until the snapshot is refreshed
-    # (scripts/waived_counts.py, from the files this writes).
+    # ADR-0012, "Lint waivers are checked against a committed snapshot".
     waived = _waived_snapshot(lint_report.findings)
     seen.parent.mkdir(parents=True, exist_ok=True)
     seen.write_text(json.dumps({"run": key, **waived}), encoding="utf-8")
     assert waived == WAIVED[key], lint_report.format()
 
 
-# demo_ss alone took most of a CI shard, and a test cannot be split across shards. Nearly all
-# its time is two cocotb tests, so it runs as parts: (label, cocotb filter, master slice).
+# ADR-0011, "demo_ss route simulation runs as parts".
 _REACH = "every_master_reaches_what_the_model_says"
 _ORDER = "axi_ports_take_every_handshake_ordering"
 _REST = f"^(?!.*({_REACH}|{_ORDER}))"
@@ -244,8 +242,7 @@ def test_route_simulation(config: str, part: str, test_filter: str | None, maste
     assert report.ok, report.format()
 
 
-# Each needs its own C++ build, so a representative set: every AXI fabric topology, the in-house
-# and PULP bridges, adapters, and the largest config.
+# ADR-0011, "Representative configs for the C++ build tests".
 READY_SHIM = ["p3/axi_shared_rr", "p3/axil_xbar_rules", "p3/axi_adapters", "p3/bridges_inhouse",
               "p3/bridges_pulp", "golden/demo_ss"]  # fmt: skip
 

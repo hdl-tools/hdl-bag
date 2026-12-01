@@ -16,9 +16,7 @@ from pathlib import Path
 from hdl_bag.flows.backends import Verilator
 from hdl_bag.flows.base import Finding, Report, run_backend
 
-# Verilator 5.052's DFG optimiser runs out of memory (over 14 GB) on PULP's axi_dw_downsizer,
-# whose variable-granularity combinational loops it cannot break; without it the same design
-# elaborates in seconds. Simulation behaviour is unchanged.
+# ADR-0012, "Verilator build without the DFG optimiser".
 BUILD_FLAGS = ("-fno-dfg",)
 
 

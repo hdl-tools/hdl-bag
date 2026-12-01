@@ -32,22 +32,17 @@ TESTS = Path(__file__).parents[1]
 CONFIGS = TESTS / "configs"
 DURATIONS = TESTS / "eda_durations.json"
 NODE = "tests/formal_gen/test_formal_corpus.py::test_the_formal_corpus_holds"
-# D76: about 5 minutes. Full runs give a task TIMEOUT_S, four times that.
+# ADR-0011, "Deep threshold and full-run task timeout of the formal corpus".
 DEEP_S = 300
 TIMEOUT_S = 1200
 # CI may allow more to measure a deep test's cost (pr.yml suite=deep).
 DEEP_TIMEOUT_S = int(os.environ.get("BAG_DEEP_TIMEOUT_S", "7200"))
-# D84 (owner, 2026-11-13): CI may run the bmc tasks on another engine, to measure it against
-# the generated one (pr.yml's bmc_engine input). Unset, the job runs as generated.
+# ADR-0008, "CI may run the bmc tasks on another engine".
 BMC_ENGINE = os.environ.get("BAG_BMC_ENGINE", "")
 GENERATED_BMC_ENGINE = "bmc: smtbmc bitwuzla"
 
 
-# D89 (owner, 2026-11-14): the protocol bmc's depth for configs it does not finish at
-# PROTOCOL_DEPTH (16) within DEEP_TIMEOUT_S: the step bitwuzla had reached at 7200 s in
-# nightly 43328525704 (mixed_adapters_bridges': 15, before the D88 fix), each recorded as that
-# config's proof bound in the Phase 5 report. D84's engine trial found none faster.
-# axi_xbar_rules: 12 timed out at step 11 in nightly 43533410868 on a slower runner, so 11.
+# ADR-0008, "Protocol bmc depths below PROTOCOL_DEPTH for slow configs".
 BMC_DEPTHS = {
     "p3/axi_shared_rr": 10, "p3/axi_xbar_pow2": 10, "p3/axi_xbar_rules": 11,
     "p3/bridges_inhouse": 13, "p3/mixed_ahb_secure": 13, "p3/mixed_shared_chain": 14,
@@ -55,11 +50,7 @@ BMC_DEPTHS = {
 }  # fmt: skip
 
 
-# D92 (owner, 2026-11-14): the cover tasks still short of their covers at DEEP_TIMEOUT_S in
-# nightly 43533410868, each run as two tasks, cover_<port>_writes and cover_<port>_reads: the
-# property file's BAG_WRITES_<port> and BAG_READS_<port> hold the active masters to one
-# direction and keep that direction's covers, and the port's ZipCPU checker drops the other
-# direction's with its F_OPT_WRITE_ONLY or F_OPT_READ_ONLY. The generated job keeps one task.
+# ADR-0009, "Cover tasks split into writes and reads".
 SPLIT = {
     "golden/demo_ss": ("cpu0", "ddr0"),
     "p3/axi_adapters": ("cpu", "ddr", "dma", "per", "pmu"),
@@ -187,11 +178,7 @@ def deep(config: str, job: str, task: str, measured: dict[str, float]) -> bool:
     return took is None or took > DEEP_S
 
 
-# D93 (owner, 2026-11-14): the D92 tasks that did not pass in nightly 43566745036 (timed out
-# at DEEP_TIMEOUT_S, an engine that died beside another solver, or a lost runner) run alone,
-# one per runner (pr.yml's eda-alone job, marked alone), with ALONE_TIMEOUT_S. D94 (owner,
-# 2026-11-15): with them every split task over 6000 s in nightly 43587180724, two of which
-# timed out at 7200 s on the shared runners; ALONE_LONGER gives cpu0_reads 5 h.
+# ADR-0009, "Split cover tasks that did not pass run alone".
 ALONE = {
     ("golden/demo_ss", "cover_cpu0_writes"), ("golden/demo_ss", "cover_cpu0_reads"),
     ("golden/demo_ss", "cover_ddr0_writes"), ("golden/demo_ss", "cover_ddr0_reads"),
@@ -213,9 +200,7 @@ def alone_timeout(config: str, task: str) -> int:
     return ALONE_LONGER.get((config, task), ALONE_TIMEOUT_S)
 
 
-# D95 (owner, 2026-11-15): the covers the protocol cover tasks did not reach in CI's time, each
-# reached in a route job instead: (config, protocol task) -> (the dropped cover, the route
-# job, its cover there). cpu0's is one axi_cut downstream of cpu0, on the unit's port.
+# ADR-0009, "Covers moved from protocol cover tasks to route jobs".
 ROUTED = {
     ("golden/demo_ss", "cover_cpu0_reads"):
         ("proto_read_cpu0", "route_main_xbar",

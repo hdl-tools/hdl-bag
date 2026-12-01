@@ -46,17 +46,12 @@ MISROUTE = [("swapped_port_index", XR, "Xbar", F), ("swapped_port_index", AXR, "
             ("decode_long", AF, "Ahb", F)]  # fmt: skip
 # In MISROUTE's own order, so each case carries its own ID.
 MISROUTE_IDS = [dict(zip(TARGETS, IDS, strict=True))[t] for t in MISROUTE]
-# What each misroute must fail: the slave-port check, except on the crossbars, where CI (run
-# 42710792909) showed the guard answering a request the reference sends to a slave, which
-# only the delivery check sees (D71).
+# ADR-0010, "Expected failing checks of the misroute mutants".
 ROUTED, EITHER = ("_routed",), ("_routed", "_delivered")
 MISROUTE_LABELS = {XR: EITHER, AXR: EITHER}
 DECODE_RTL = [t for t in RTL_TARGETS if t[1].file == "bag_addr_decode.sv"]
 DECODE_RTL_IDS = [i for t, i in zip(RTL_TARGETS, RTL_IDS, strict=True) if t in DECODE_RTL]
-# The bridge offset mutants, each on a config with a pass-through N bridge of its file. Phase 4
-# put axi2apb_offset on bridges_pulp, whose br_per crosses clock domains: on the mutant its
-# free-clock job reached step 18 of 24 in 20 minutes. mixed_narrow_apb's br_a8 and br_a16 are
-# the same bridge with an offset, in one domain.
+# ADR-0011, "Bridge offset mutants and their configs".
 ROUTE_CONFIG = {"axi2apb_offset": "p3/mixed_narrow_apb"}
 ROUTE_RTL = [(n, mut, ROUTE_CONFIG.get(n, c)) for n, mut, c in RTL_TARGETS if n.endswith("_offset")]
 ROUTE_RTL_IDS = [f"{n}-{c.split('/')[1]}" for n, _, c in ROUTE_RTL]
@@ -67,13 +62,7 @@ ROUTE_CONTROLS = ["p3/bridges_pulp"]
 # address (protection, strobes, responses). The Phase 4 simulation gate catches them.
 OUT_OF_SCOPE = {"axi2apb_pprot", "axi2apb_pstrb", "axi2apb_pslverr", "axil2apb_pslverr",
                 "axi2axil_bresp", "axi2axil_rresp"}  # fmt: skip
-# D71: the wiring between a fabric's masters and its decoder, which only the master-side
-# scoreboard sees: a region-level check takes any master and the address as it arrives. Each
-# is caught by the scoreboard (_routed) or the delivery check (_delivered) of the unit.
-# Each names what it must fail: a secure bit forced at the slave is a request no master
-# made (_routed); the others may also show as a request answered instead of passed on
-# (_delivered). The shared buses get no master-index mutant: their masters decode alike,
-# so a guard with another master's index behaves the same.
+# ADR-0010, "Expected failing checks of the scoreboard RTL mutants".
 SCOREBOARD_RTL = [
     ("ahb_alias_off", RtlMutation("bag_ahb_lite_bus.sv", (
         (".alias_en_i(alias_en_i),", ".alias_en_i('0),"),), "alias enables cut"), AF, "ahb",
@@ -112,15 +101,7 @@ def _spec(config: str) -> Spec:
     return load(CONFIGS / f"{config}.ir.yaml")
 
 
-# The sby budget of one route or decode job in a full run (#151). It was 1200 s in two
-# places -- here and the control path below -- and only the control path carried the
-# slow-job mitigation, so the mutation case running the identical job kept the old limit
-# and timed out under shard load. One constant, so they cannot drift again.
-#
-# axi_shared_fixed's route_bus measured 1027.94 s alone on a runner and over 1200 s while
-# sharing a shard with 73 tests, which is where it failed; its clean control was 983 s in
-# the nightly. The mutant is the harder problem: it has to find a counterexample, where the
-# control only has to stay clean. 1800 s is about 1.75x the alone measurement.
+# ADR-0011, "Route and decode job sby budget in full runs".
 ROUTE_TIMEOUT_S = 1800
 
 
@@ -226,7 +207,7 @@ def _deep(config: str, unit: str) -> bool:
     return route_depth(render_unit(spec, inst))[1] > ROUTE_DEPTH
 
 
-# D76: route jobs measured in CI near or past the budget of the full runs (ROUTE_TIMEOUT_S).
+# ADR-0011, "Route and decode job sby budget in full runs".
 SLOW_CONTROLS = {("p3/bridges_pulp", "br_per"), ("p3/axi_shared_fixed", "bus")}
 DEEP_CONTROLS = {(c, u) for c, u in ROUTE_CONTROL_CASES if _deep(c, u)} | SLOW_CONTROLS
 # CI may allow more to measure a deep test's cost (pr.yml suite=deep).

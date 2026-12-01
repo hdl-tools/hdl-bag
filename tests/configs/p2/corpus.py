@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The hdl-bag Authors
-"""The Phase 2 gate corpus: 10 hand-written APB/AHB-only configs.
+"""The Phase 2 gate corpus: 11 hand-written APB/AHB-only configs.
 
-Each config is written at workbook level (the same inputs a user types) and becomes
+Nine configs (BUILT) are written at workbook level (the same inputs a user types) and become
 <name>.ir.yaml through the real path: workbook -> `bag check` (zero findings) -> resolve.
 `python tests/configs/p2/corpus.py` rewrites the IR files; tests/gen/test_corpus.py
-keeps them in sync. The feature each config must cover follows the PR 3/PR 4 design
+keeps them in sync. The other two (LEGACY) are hand-written IR files that predate the DSL
+and are not rewritten. The feature each config must cover follows the PR 3/PR 4 design
 reviews; see COVERAGE.
 """
 
@@ -257,7 +258,7 @@ BUILT: dict[str, Callable[[], Cfg]] = {
     for f in (apb4_min, apb3_wide, apb4_rules, ahb_single, ahb_rr, ahb_fixed, ahb2apb_cdc,
               nested_deep, multi)
 }  # fmt: skip
-# Hand-written IR files that predate the DSL (PR 3/PR 4); part of the 10.
+# Hand-written IR files that predate the DSL (PR 3/PR 4).
 LEGACY = ("ahb2apb_pt", "ahb2apb_nested")
 
 

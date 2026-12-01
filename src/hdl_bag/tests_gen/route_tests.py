@@ -304,9 +304,7 @@ def _expected_resp(m: Any, exp: Any, write: bool, slave_code: int | None = None)
     elif slave_code is not None:
         code = slave_code
     elif exp.partial and exp.slave_error and not exp.hits_error_word:
-        # The missing transfers' answer. shortcut: taken as what the merged response reports;
-        # an AXI4 downsizer merging DECERR with OKAY is not seen in sim yet, check it if a
-        # config with such a miss on an all-AXI path comes up.
+        # The missing transfers' answer.
         code = AXI_RESP[exp.partial]
     else:
         code = 2 if exp.slave_error else 0
@@ -348,9 +346,7 @@ def save_coverage() -> None:
             logging.getLogger("bag.coverage").warning("coverage not saved: %s", exc)
 
 
-# Timeouts are a few times the longest run seen (the route test on demo_ss, the largest config,
-# stays under 1 ms of simulated time), so a deadlocked design fails within minutes instead of
-# hanging CI.
+# ADR-0010, "Generated test timeouts".
 async def every_master_reaches_what_the_model_says(dut: Any) -> None:
     # BAG_ROUTE_MASTERS "i/k" checks every k-th master from i (test_corpus.py's ROUTE_PARTS).
     i, k = (int(x) for x in (os.environ.get("BAG_ROUTE_MASTERS") or "0/1").split("/"))
@@ -491,8 +487,7 @@ async def arbitration_follows_the_fabric_policy(dut: Any) -> None:
         addrs = {p.port: region.base + 16 * i for i, p in enumerate(ports)}
         visible = {(a & ((1 << width) - 1)): p for p, a in addrs.items()}
         n = len(slaves[region.slave].log)
-        # Plain traffic HPROT: 3 (not cacheable) is what a converter on the way refuses (D104,
-        # review of #228, as for seed 202611270039).
+        # ADR-0003, "Plain traffic HPROT that no converter refuses".
         await Combine(*(cocotb.start_soon(_access(masters[p], "AHB-Lite", 32, a, True, i, False,
                                                   TRAFFIC_HPROT))
                         for i, (p, a) in enumerate(addrs.items())))  # fmt: skip
@@ -1030,12 +1025,7 @@ async def axi_arbitration_rounds_starvation_and_lock(dut: Any) -> None:
         direct = not any(a.fabric == f.name and a.port in base for a in SPEC.adapters)
         index = [p.port for p in ports]
         buffered = midpoint_buffers(f)  # requests then pass the arbiter as they arrive
-        # Adapter paths of unequal latency bring the requests to the arbiter in different
-        # cycles, and once the bus blocks, the first to arrive holds its grant to the
-        # handshake (seed 202611220033, #199). So each master starts late by how much faster
-        # its path is (measured, with the bus idle), and all arrive in the same cycle. Through
-        # a clock crossing the arrival cycle depends on the phase, so the order is then not
-        # judged, but the starvation and lock checks below still need the starts staggered.
+        # ADR-0010, "Arbiter test staggers the master starts".
         same_clock = on_fabric_clock(SPEC, f, ports, region.slave)
         delay = None
         took: dict[str, int] = {}

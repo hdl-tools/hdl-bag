@@ -35,7 +35,7 @@ NO_BIT_LOOP = (
 )
 
 
-LOOP_TIMEOUT = 900  # seconds; seed 202611180040's design takes 10
+LOOP_TIMEOUT = 900  # seconds; ADR-0011, "Yosys loop check timeout".
 
 
 def logic_loop(output: str) -> bool | None:
@@ -48,14 +48,19 @@ def logic_loop(output: str) -> bool | None:
 
 def bit_level_loop(files: Sequence[Path], top: str, root: Path,
                    incdirs: Sequence[Path]) -> bool | None:  # fmt: skip
-    """Whether TOP, flattened, has a combinational loop at bit level (D111): Yosys reads FILES
-    with its slang plugin, as the formal flow does, then hierarchy, proc, flatten and check.
-    No optimisation pass runs before check, so a loop is not folded away first (review of
-    #233). It is a structural check of the netlist: it does not follow a loop through a latch
-    or a memory. None when Yosys is not on PATH, fails, or takes longer than LOOP_TIMEOUT.
-    shortcut: the files go into Yosys's -p script, which splits on whitespace, so a path with
-    a space fails the read and gives None (the finding is then kept); write the script to a
-    file with quoted names if lint ever runs on such paths."""
+    """Whether TOP, flattened, has a combinational loop at bit level (D111).
+
+    Yosys reads FILES with its slang plugin, as the formal flow does, then runs hierarchy,
+    proc, flatten and check. No optimisation pass runs before check, so a loop is not folded
+    away first (review of #233). The check is structural: it does not follow a loop through a
+    latch or a memory.
+
+    None means no verdict, and the caller then keeps the findings: Yosys is not on PATH, it
+    fails, or it takes longer than LOOP_TIMEOUT.
+
+    shortcut (#256): a path with a space also gives None, because the files go into Yosys's -p
+    script, which splits on whitespace. The fix is a script file with quoted names.
+    """
     exe = shutil.which("yosys")
     if exe is None:
         return None

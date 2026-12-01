@@ -57,13 +57,8 @@ from tool_specs import (
     tool,
 )
 
-# Homebrew formulae Verilator's build needs on macOS. Apple's bison is 2.3 and Verilator
-# wants 3 or newer; flex has to be Homebrew's because macOS's own emits
-# `yy_create_buffer(FILE *, yy_size_t)`, which does not match Verilator's src/V3PreLex.h and
-# leaves V3PreLex's symbols undefined at link. Homebrew's own verilator formula depends on
-# flex for exactly that reason, and this mirrors the rest of its recipe: autoreconf rather
-# than autoconf, and no CPPFLAGS or LDFLAGS pointing at the keg.
-BREW_BUILD_DEPS = ("autoconf", "automake", "bison", "flex", "help2man")
+# ADR-0012, "Homebrew build dependencies for Verilator on macOS".
+BREW_BUILD_DEPS = ("autoconf", "bison", "flex", "help2man")
 
 # A stalled connection must not hang the install for ever, and nor must a wedged tool.
 DOWNLOAD_TIMEOUT_S = 60
@@ -146,9 +141,7 @@ def _members(tar: tarfile.TarFile, strip: int) -> Iterator[tarfile.TarInfo]:
         parts = Path(m.name).parts
         if len(parts) <= strip:
             continue
-        # A shallow copy, not a fresh TarInfo: tarfile locates a member's bytes through
-        # offset_data, which a newly built TarInfo does not carry, and extracting with one
-        # silently writes garbage rather than failing.
+        # ADR-0012, "Tar member shallow copy in the installer".
         kept = copy.copy(m)
         kept.name = "/".join(parts[strip:])
         # tar strips a hard link's target too. None of the pinned archives contains one
@@ -334,9 +327,7 @@ def _build_verilator(t: Tool, version: str, prefix: Path, plat: str, jobs: int) 
         )  # fmt: skip
         target = (prefix / "verilator").resolve()
         _say(f"    building with -j{jobs} (this takes a while)")
-        # autoconf, not autoreconf: Verilator's own headers refuse the latter with
-        # "Something failed during ./configure as config_package.h is incomplete. Perhaps
-        # you used autoreconf, don't." The tools image does the same.
+        # ADR-0012, "Verilator build uses autoconf, not autoreconf".
         _run(["autoconf"], src, env, "verilator autoconf")
         _run([f"{src}/configure", f"--prefix={target}"], src, env, "verilator configure")
         _run(["make", f"-j{jobs}"], src, env, "verilator make")

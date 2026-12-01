@@ -62,13 +62,8 @@ module bag_axi_guard #(
 );
 
   localparam logic [NoMasters-1:0] MstOneHot = NoMasters'(1) << MstIdx;
-  // The demux counts transactions in flight per full ID (D65), one counter per ID value and
-  // channel: with fewer bits, IDs sharing their low bits would share one limit and be
-  // serialised against each other (PULP's default of 3 bits did that).
+  // ADR-0004, "AXI guard demux per-ID counters".
   localparam int unsigned LookBits = IdWidth;
-  // axi_demux_simple sizes its per-ID counters as idx_width(MaxTrans) bits and stops
-  // accepting once any counter is all ones, so MaxTrans = N admits only 2^clog2(N) - 1
-  // (N = 2 admits 1). MaxTrans + 1 lets every ID have at least MaxTrans in flight.
 
   typedef logic [SelWidth+AddrWidth-1:0] req_addr_t;
 
@@ -169,7 +164,7 @@ module bag_axi_guard #(
       .axi_req_t  (axi_req_t),
       .axi_resp_t (axi_resp_t),
       .NoMstPorts (2),
-      .MaxTrans   (MaxTrans + 1),  // see the note at LookBits
+      .MaxTrans   (MaxTrans + 1),  // ADR-0004, "AXI guard demux per-ID counters"
       .AxiLookBits(LookBits),
       .UniqueIds  (1'b0)
   ) i_demux (

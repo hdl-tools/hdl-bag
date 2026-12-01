@@ -166,8 +166,7 @@ def check_memory_map(ctx: Context) -> list[Region]:
                 ctx.report("MM-ADDR-RANGE", row["Size (hex)"],
                            f"size {_hex(size)} exceeds the {s_addr}-bit address space of {target}")  # fmt: skip
                 continue
-            # D29: a narrow slave sees the low address bits, so all its regions must lie
-            # in one 2^width-aligned block or two of them would look the same to it.
+            # ADR-0001, "Narrow slave regions in one aligned block".
             first = blocks.get(target)
             if (
                 isinstance(s_addr, int)
@@ -191,15 +190,11 @@ def check_memory_map(ctx: Context) -> list[Region]:
         if size < 4096 and ctx.fabric_protocol(fabric) in AXI_FAMILY:
             ctx.report("MM-SMALL-AXI", row["Size (hex)"],
                        f"{target} region {rname} is smaller than 4 KB on AXI fabric {fabric}")  # fmt: skip
-        # AHB bursts stop only at 1 KB boundaries, so a smaller region lets one run on into the
-        # next target, which then sees SEQ with no NONSEQ (seed 202611260046). A region is
-        # aligned to its size, so 1 KB or more is also 1 KB aligned.
+        # ADR-0001, "AHB regions of at least 1 KB".
         if size < 1024 and ctx.fabric_protocol(fabric) == "AHB-Lite":
             ctx.report("MM-SMALL-AHB", row["Size (hex)"],
                        f"{target} region {rname} is smaller than 1 KB on AHB-Lite fabric {fabric}: an AHB burst may run on into the next region")  # fmt: skip
-        # D115: a region smaller than its slave's data word: a word access to it always spills
-        # past the region (seed 202611240034's shrink left a 1-byte one). Slaves only: a
-        # bridge has no data width of its own. An illegal width is WIDTH-DATA's alone (D23).
+        # ADR-0001, "Region smaller than the slave data word".
         if ctx.kinds[target] == "slave":
             sdef = ctx.defs[target]
             word = ctx.integer(sdef["Data width (bits)"], minimum=1)
@@ -242,8 +237,7 @@ def check_bridge_windows(ctx: Context, regions: list[Region]) -> None:
         down = ctx.master_fabric.get(name)
         if down is None:
             continue
-        # D129: the bridge drives the low address bits of its downstream fabric, so a window
-        # wider than that space aliases its upper part onto the lower one.
+        # ADR-0001, "Bridge window limited to the downstream address space".
         drow = ctx.fabric_row(down)
         d_addr = ctx.integer(drow["Addr width (bits)"], minimum=1) if drow else None
         view = _bridge_view(ctx, name)

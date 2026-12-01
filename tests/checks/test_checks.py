@@ -270,14 +270,12 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
      ["Wrapper row 9: the parameter package is named bag_demo_ss_reset_props, which is also the formal reset property module; choose another Parameter package (NAME-RESERVED)"]),
     ("HIER-RESERVED-NAME-formal-unit", [("Hierarchy", 7, "Sub-wrapper", "bag_demo_ss_unit_x"), ("Hierarchy", 20, "Sub-wrapper", "bag_demo_ss_unit_x")],
      ["Hierarchy row 7: sub-wrapper bag_demo_ss_unit_x has the name of a formal unit harness; rename the sub-wrapper (HIER-RESERVED-NAME)"]),
-    # A setting that does not apply is warned about and ignored, never validated: one message,
-    # and not a VALUE-ILLEGAL from inside resolve (#156).
+    # ADR-0001, "A setting that does not apply is warned about and not validated".
     ("FAB-NA-SETTING-junk-value", [("Fabrics", 7, "Max mst trans", "abc")],
      ["Fabrics row 7: Max mst trans 'abc' does not apply to a non-AXI fabric; set n/a (FAB-NA-SETTING)"]),
     ("WRAP-FILE-HEADER", [("Wrapper", 10, "Value", "missing.txt")],
      ["Wrapper row 10: File header 'missing.txt' not found next to the workbook (WRAP-FILE-HEADER)"]),
-    # The manual says the path starts at the workbook's folder: one leaving it read any file
-    # into every output (#190, D123).
+    # ADR-0001, "Workbook file paths are confined to the workbook's folder".
     ("WRAP-FILE-HEADER-outside", [("Wrapper", 10, "Value", "../header.txt")],
      ["Wrapper row 10: File header '../header.txt' is outside the workbook's folder; put the file in that folder or below it (WRAP-FILE-HEADER)"]),
     ("WRAP-FILE-HEADER-absolute", [("Wrapper", 10, "Value", "/etc/header.txt")],

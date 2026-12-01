@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The hdl-bag Authors
 //
-// AHB-Lite port-protocol properties (Phase 5 PR 2b, D54: written in-house). References are
-// to AMBA 3 AHB-Lite IHI0033A.
+// AHB-Lite port-protocol properties. References are to AMBA 3 AHB-Lite IHI0033A.
+// ADR-0007, "AHB-Lite and AXI4 property files are written in-house".
 //
 // One instance watches one AHB-Lite port of the top. DesignIsSlave says which side the design
 // is on: each rule is asserted on what the design drives and assumed on what the environment
@@ -214,9 +214,7 @@ module bag_fahb #(
   wire ok_idle_okay = !(live && dp_sel && !dp_xfer) || (hreadyout && !hresp);
 
   // ---------------------------------------------------------------- assert or assume
-  // The design's rules are asserted at each edge, the environment's assumed at every solver
-  // step (as in bag_faxi4): what the design passes on combinationally is then legal in a
-  // trace's last step too.
+  // ADR-0007, "Assertions at each edge, assumptions at every solver step".
   if (DesignIsSlave) begin : gen_design_is_slave
     always_comb begin
       if (rst_ni) begin
