@@ -222,9 +222,9 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
     # of its width, also behind its pc onto AXI4 (seed 202611200006); each bus caps it at its
     # width (so a split makes transfers of the narrow bus's width); an AXI4-Lite bus sets its own.
     # (hi - lo is the transfer for what _read_cover gives: 4 for an AXI4 master, a Lite beat.)
-    # shortcut: a split's transfers are taken to stay narrow; an upsizer would merge a split
+    # A split's transfers are taken to stay narrow; an upsizer would merge a split
     # burst whose start is not aligned to it (not reachable while AXI4 buses are 32 bits or
-    # more and apb2axi issues single beats), revisit if narrower AXI4 buses are allowed.
+    # more and apb2axi issues single beats), so revisit this if narrower AXI4 buses are allowed.
     m = next(x for x in spec.masters if x.name == master)
     # The bytes the read really carries (an APB or AHB master narrower than the word sends
     # only its width), its bytes per transfer now, and how often each beat's bytes are read.
@@ -896,7 +896,7 @@ def reads_per_word(spec: Spec, m: Any, exp: Outcome, covered: int = 0) -> int:
     narrow = min(widths)
     after = max(widths[widths.index(narrow) :])
     # And each AXI4-Lite re-widening on the way multiplies the reads of a beat (EXP.reads), even
-    # one before the narrowest bus (seed 202611280008). shortcut: not multiplied by a slave word
+    # one before the narrowest bus (seed 202611280008). It is not multiplied by a slave word
     # wider than the beat (a generator seed 206 upsizer reads it once per beat); revisit if a
     # seed reads such a word more often.
     return max(1, exp.word_bytes // (narrow // 8),

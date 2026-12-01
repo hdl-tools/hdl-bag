@@ -20,3 +20,5 @@ Decisions that used to be recorded as comments in the code. A comment of the for
 
 A new decision goes into the ADR of its topic as a new entry (or a new ADR for a new topic), with
 the same fields: what it applies to, the context, the decision and the rationale.
+`scripts/check_comments.py` keeps the pointers in the code and the entries and counts here in
+step.

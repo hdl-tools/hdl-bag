@@ -150,6 +150,20 @@ def test_the_full_list_runs_on_enough_shards() -> None:
     assert timeout.endswith("|| 40 }}")
 
 
+def test_pr_yml_runs_the_comment_checks_over_every_cited_file_after_the_spdx_step() -> None:
+    """The step passes --all-cited and the file set the repository test in
+    tests/test_check_comments.py uses, so the CI gate and the host test cannot differ."""
+    steps = _load("pr.yml")["jobs"]["test"]["steps"]
+    names = [s.get("name") for s in steps]
+    assert names.index("Comment checks") == names.index("SPDX headers") + 1
+    run = str(steps[names.index("Comment checks")]["run"])
+    assert "scripts/check_comments.py --all-cited" in run
+    for pattern in ("'*.py'", "'*.sv'", "'*.v'", "'*.yml'", "'*.toml'", "'*.sh'", "tools.lock"):
+        assert pattern in run
+    assert "':(exclude)src/hdl_bag/rtl/vendor'" in run
+    assert "':(exclude)src/hdl_bag/formal/vendor'" in run
+
+
 def test_a_dispatch_that_selects_tests_by_name_may_run_a_deep_or_alone_one() -> None:
     """PR 6 review: select runs every matching test ('eda'), so its job gets the alone
     tasks' 340 minutes; the smoke subset keeps 30."""

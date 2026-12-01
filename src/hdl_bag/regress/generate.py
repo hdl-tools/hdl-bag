@@ -168,9 +168,9 @@ def random_config(seed: int) -> Cfg:
 
 def _no_apb3_wider_than_a_bus_before_it(d: _Draw) -> None:
     """D109 extended (FAB-APB3-SPLIT): an APB3 bus has no PSTRB, so one wider than a bus the
-    writes cross before it stores a whole word for each split write. shortcut: wider than the
-    rule (it ignores the master's width), narrow it if wide APB3 buses behind narrow ones from
-    narrow masters need coverage."""
+    writes cross before it stores a whole word for each split write. This is wider than the
+    rule, on purpose (it ignores the master's width); narrow it if wide APB3 buses behind narrow
+    ones from narrow masters need coverage."""
     for fab in d.fabrics.values():
         if fab.proto == "APB3":
             fab.width = min(fab.width, _narrowest_into(d, fab))
@@ -187,8 +187,9 @@ def _narrowest_into(d: _Draw, fab: _Fabric) -> int:
 def _no_pstrb_tie_after_a_narrow_bus(d: _Draw) -> None:
     """D109 extended: a PSTRB tie on a port wider than a bus the writes cross before it makes
     each split write store the whole word, which bag check refuses (PORTOPT-PSTRB-SPLIT). Such
-    ties are driven instead; the draws are kept, so no other seed changes. shortcut: wider than
-    the rule (it ignores the master's width), narrow it if such ties need coverage."""
+    ties are driven instead; the draws are kept, so no other seed changes. This is wider
+    than the rule, on purpose (it ignores the master's width); narrow it if such ties need
+    coverage."""
     column = 1 + OPTION_COLUMNS.index("pstrb")
     for row in d.cfg.data.port_options:
         if row[column] != "tie-default":
@@ -208,8 +209,8 @@ def _no_pstrb_tie_behind_axi2ahb(cfg: Cfg) -> None:
     """D109: bag_axi2ahb turns a write with clear strobes into byte writes, and a PSTRB tie
     further on makes each store a whole word, which bag check refuses (PORTOPT-PSTRB-SPLIT). So a
     config with a bag_axi2ahb drives PSTRB everywhere; the draws are kept, so no other seed
-    changes. shortcut: wider than the rule (any width, any port), so such configs lose the
-    PSTRB tie; narrow it to the rule if coverage of ties behind bag_axi2ahb is wanted."""
+    changes. This is wider than the rule, on purpose (any width, any port), so such configs lose
+    the PSTRB tie; narrow it to the rule if coverage of ties behind bag_axi2ahb is wanted."""
     if not any(row[1] == "bag_axi2ahb" for row in cfg.data.bridges):
         return
     column = 1 + OPTION_COLUMNS.index("pstrb")
