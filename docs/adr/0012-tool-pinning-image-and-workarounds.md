@@ -152,4 +152,4 @@ Context: Verilator's build on macOS needs Homebrew formulae. Apple's bison is 2.
 
 Decision: bison and flex are taken from Homebrew, with no CPPFLAGS or LDFLAGS pointing at the keg.
 
-Rationale: Homebrew's own verilator formula depends on flex for exactly that reason, and this mirrors the rest of its recipe.
+Rationale: Homebrew's own verilator formula depends on flex for exactly that reason, and this mirrors the rest of its recipe. It leaves out automake, which that formula needs only because it runs autoreconf, while this installer runs autoconf (see the entry "Verilator build uses autoconf, not autoreconf").

@@ -2,6 +2,7 @@
 
 Decisions that used to be recorded as comments in the code. A comment of the form
 `ADR-NNNN, "<entry title>"` in a source file points at the entry of that title in the file below.
+It is written exactly so, on one line, with four digits, a comma and straight double quotes.
 
 | ADR | Topic | Entries |
 | --- | --- | --- |
@@ -20,5 +21,6 @@ Decisions that used to be recorded as comments in the code. A comment of the for
 
 A new decision goes into the ADR of its topic as a new entry (or a new ADR for a new topic), with
 the same fields: what it applies to, the context, the decision and the rationale.
-`scripts/check_comments.py` keeps the pointers in the code and the entries and counts here in
-step.
+`uv run python scripts/check_comments.py --repo` keeps the pointers in the code and the entries
+and counts here in step: a malformed or stale pointer fails, an entry that no file cites fails,
+and a row whose count differs from its file fails.

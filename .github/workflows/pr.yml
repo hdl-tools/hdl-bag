@@ -62,11 +62,8 @@ jobs:
           $(git ls-files '*.py' '*.sv' ':(exclude)src/hdl_bag/rtl/vendor') tools/Dockerfile
       - name: Comment checks
         shell: bash
-        # The same file set as tests/test_check_comments.py; vendored files keep upstream text.
-        run: >-
-          uv run python scripts/check_comments.py --all-cited
-          $(git ls-files '*.py' '*.sv' '*.v' '*.yml' '*.toml' '*.sh' tools/Dockerfile tools.lock
-          ':(exclude)src/hdl_bag/rtl/vendor' ':(exclude)src/hdl_bag/formal/vendor')
+        # The script lists its own files (FILE_SET), so this, the host test and AGENTS.md agree.
+        run: uv run python scripts/check_comments.py --repo
       - run: uv run pytest
 
   golden:

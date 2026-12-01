@@ -55,7 +55,7 @@ def bit_level_loop(files: Sequence[Path], top: str, root: Path,
     away first (review of #233). The check is structural: it does not follow a loop through a
     latch or a memory.
 
-    None means no verdict, and the caller then keeps the finding: Yosys is not on PATH, it
+    None means no verdict, and the caller then keeps the findings: Yosys is not on PATH, it
     fails, or it takes longer than LOOP_TIMEOUT.
 
     shortcut (#256): a path with a space also gives None, because the files go into Yosys's -p

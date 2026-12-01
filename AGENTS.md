@@ -29,7 +29,7 @@ bus models, coverage) and `formal_gen/` (generated SymbiYosys jobs).
 | `src/hdl_bag/bursts.py` | AXI4 burst refusal logic, shared by `bag check` and the tests |
 | `examples/` | The example workbooks (`apb_min`, `mcu_ahb`, `soc_4x8`) and their `header.txt`, rebuilt from `tests/examples/build.py` |
 | `docs/manual/` | The LaTeX user manual |
-| `docs/adr/` | Architecture decision records. A code comment `ADR-NNNN, "<title>"` points at the entry of that title. `scripts/check_comments.py` checks the pointers and the excuse markers |
+| `docs/adr/` | Architecture decision records. A code comment `ADR-NNNN, "<title>"` points at the entry of that title. `scripts/check_comments.py` checks the pointers (the exact one-line form, an existing entry, every entry cited by some file), the README counts and the excuse markers |
 | `tests/<area>/` | Tests, mirroring the source |
 | `tests/configs/` | The gate corpora and their committed IR |
 | `tests/examples/` | The example workbooks' builder and tests. Not part of the gate corpora |
@@ -78,9 +78,13 @@ not have them. Nothing may depend on them, and tests that need them skip when th
 - **Docstrings** say what and why, in plain sentences. Comments explain intent, not mechanics.
 - **Formatting.** `# fmt: skip` keeps hand-aligned tables and long literal lists as written. Rule
   messages and schema text stay on one line (per-file E501 ignores).
-- **Known shortcuts and decisions.** A known shortcut is written `shortcut (#N): ...` with a filed
-  issue; TODO-style markers and "for now" need an issue reference too. A decision goes into
-  `docs/adr` with a pointer comment `ADR-NNNN, "<title>"` where the code stood.
+- **Known shortcuts and decisions.** A known shortcut is written `shortcut (#N): ...`, exactly
+  that form with a filed issue and text after the colon on the same line; the word followed by
+  a colon in any other form fails. TODO, FIXME, XXX, HACK (and their plurals), "for now", "good
+  enough" and "should really" need an issue reference `(#N)` somewhere in the same comment (a
+  block of consecutive comment lines). A decision goes into `docs/adr` with a pointer comment
+  written exactly `ADR-NNNN, "<title>"` on one line where the code stood; any other `ADR-` plus
+  digits in a checked file fails.
 - **Errors** are user-facing and specific: they name the sheet and row, the value, and what to do
   about it. The CLI never shows a raw traceback.
 - **Tests** name the behaviour (`test_a_denied_default_slave_is_still_reached_on_a_miss`), assert
@@ -100,9 +104,7 @@ uv sync
 uv run ruff check && uv run ruff format --check && uv run mypy src tests scripts
 uv run python scripts/check_spdx.py \
   $(git ls-files '*.py' '*.sv' ':(exclude)src/hdl_bag/rtl/vendor') tools/Dockerfile
-uv run python scripts/check_comments.py --all-cited \
-  $(git ls-files '*.py' '*.sv' '*.v' '*.yml' '*.toml' '*.sh' tools/Dockerfile tools.lock \
-    ':(exclude)src/hdl_bag/rtl/vendor' ':(exclude)src/hdl_bag/formal/vendor')
+uv run python scripts/check_comments.py --repo
 uv run pytest -m "not eda" -n 4          # host tests, no EDA tools
 cd docs/manual && latexmk -pdf -interaction=nonstopmode -halt-on-error hdl-bag.tex
 ```

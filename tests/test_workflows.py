@@ -150,18 +150,21 @@ def test_the_full_list_runs_on_enough_shards() -> None:
     assert timeout.endswith("|| 40 }}")
 
 
-def test_pr_yml_runs_the_comment_checks_over_every_cited_file_after_the_spdx_step() -> None:
-    """The step passes --all-cited and the file set the repository test in
-    tests/test_check_comments.py uses, so the CI gate and the host test cannot differ."""
+COMMENT_CHECKS = "uv run python scripts/check_comments.py --repo"
+
+
+def test_pr_yml_runs_the_comment_checks_in_repo_mode_after_the_spdx_step() -> None:
+    """The script owns the file set (--repo), so the CI gate, the host test and the command in
+    AGENTS.md cannot differ."""
     steps = _load("pr.yml")["jobs"]["test"]["steps"]
     names = [s.get("name") for s in steps]
     assert names.index("Comment checks") == names.index("SPDX headers") + 1
-    run = str(steps[names.index("Comment checks")]["run"])
-    assert "scripts/check_comments.py --all-cited" in run
-    for pattern in ("'*.py'", "'*.sv'", "'*.v'", "'*.yml'", "'*.toml'", "'*.sh'", "tools.lock"):
-        assert pattern in run
-    assert "':(exclude)src/hdl_bag/rtl/vendor'" in run
-    assert "':(exclude)src/hdl_bag/formal/vendor'" in run
+    assert str(steps[names.index("Comment checks")]["run"]).strip() == COMMENT_CHECKS
+
+
+def test_agents_md_gives_the_same_comment_check_command_as_pr_yml() -> None:
+    agents = (WORKFLOWS.parents[1] / "AGENTS.md").read_text(encoding="utf-8")
+    assert f"\n{COMMENT_CHECKS}\n" in agents
 
 
 def test_a_dispatch_that_selects_tests_by_name_may_run_a_deep_or_alone_one() -> None:
