@@ -197,6 +197,8 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
     # Bytes the access covers, relative to addr: [lo, hi). A write covers its LENGTH bytes
     # (added zero-strobe beats write nothing); a read can cover more (_read_cover).
     lo, hi = _read_cover(spec, master, fabric, addr) if not write else (0, length)
+    if not write and length > 4:  # a burst beat wider than a word covers its aligned beat
+        hi = max(hi, length - addr % length)
     # What it sends: a narrow read where _read_cover takes the bytes addressed sends LENGTH,
     # so only those can miss (CI on #226: a single byte at a region's last byte).
     sent = length if not write and (lo, hi) == (0, 4) else None
@@ -907,8 +909,10 @@ def reads_per_word(spec: Spec, m: Any, exp: Outcome, covered: int = 0) -> int:
 def burst_read_repeats(spec: Spec, m: Any, addr: int, size: int) -> int:
     """How many times a burst read from M at ADDR in beats of 2**SIZE bytes may read one slave
     word (axi4_burst_shapes_match_the_model): what a read's route counts (Outcome.reads is
-    counted for reads only; review of #248)."""
-    return reads_per_word(spec, m, route(spec, m.name, addr, False, False, {}), covered=1 << size)
+    counted for reads only; review of #248), for a read of the burst's beat: a beat wider than
+    the 32-bit word splits on narrower buses (seed 202611290004)."""
+    exp = route(spec, m.name, addr, False, False, {}, length=1 << size)
+    return reads_per_word(spec, m, exp, covered=1 << size)
 
 
 def widest_on_path(spec: Spec, m: Any, exp: Outcome) -> int:
