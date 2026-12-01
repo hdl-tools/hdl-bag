@@ -861,10 +861,7 @@ def test_a_route_unit_shows_valid_rising_while_ready_is_held_low(tmp_path: Path)
                     f"  always @(posedge clk_sys) {label}: cover (bag_live_D_SYS && {v} && "
                     f"!bag_{port}_{ch}_was_valid && !{r} && !bag_{port}_{ch}_was_ready);\n"
                 ) in text, (config, label)
-    # A bridge across domains (review, #107): its AXI4-Lite down side has the covers, sampled
-    # on that bus's clock but only once every domain of the unit is out of reset, as the
-    # crossing covers are (else a side that has not seen reset could raise VALID). Its APB up
-    # side has none.
+    # ADR-0009, "Bridge covers across domains wait for every domain's reset".
     generate(load(P3 / "bridges_inhouse_cdc.ir.yaml"), tmp_path / "cdc", P3)
     br = (tmp_path / "cdc" / "formal" / "bridges_inhouse_cdc_route_br_lite.sv").read_text(
         encoding="utf-8"

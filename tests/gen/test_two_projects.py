@@ -130,10 +130,7 @@ def _soc(
 
 
 def _compile(tmp_path: Path, soc: Soc, tool: str) -> list[Finding]:
-    # Both tools stop after a score of errors, which is what keeps these controls readable: the
-    # errors reported are the cause, not the cascade. Raising slang's --error-limit buries one
-    # undefined macro under 558 "use of undeclared identifier" errors for the types that macro
-    # would have declared.
+    # ADR-0012, "Error limits of slang and Verilator are left at their defaults".
     backend = BACKENDS[tool] if tool == "slang" else _VerilatorToElaboration()
     return run_backend(backend, soc.files, "soc_top", tmp_path, soc.incdirs)
 

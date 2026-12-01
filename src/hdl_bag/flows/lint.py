@@ -35,7 +35,7 @@ NO_BIT_LOOP = (
 )
 
 
-LOOP_TIMEOUT = 900  # seconds; seed 202611180040's design takes 10
+LOOP_TIMEOUT = 900  # seconds; ADR-0011, "Yosys loop check timeout".
 
 
 def logic_loop(output: str) -> bool | None:

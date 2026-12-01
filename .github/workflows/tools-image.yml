@@ -27,10 +27,7 @@ permissions:
   packages: write
 
 jobs:
-  # One job per architecture, each on a runner of that architecture. Building both in one
-  # job would mean QEMU for the second, and the Verilator and slang stages are source
-  # builds: minutes natively, well over an hour emulated. Each job pushes by digest only,
-  # and the merge job below is what creates the tags.
+  # ADR-0012, "One tools image job per architecture, pushed by digest".
   build:
     strategy:
       fail-fast: false
@@ -65,15 +62,13 @@ jobs:
           file: tools/Dockerfile
           platforms: ${{ matrix.platform }}
           build-args: ${{ steps.args.outputs.list }}
-          # By digest, with no tag: the merge job assembles the tags from both digests. A
-          # pull request builds and does not push, so it still proves the Dockerfile works.
+          # ADR-0012, "One tools image job per architecture, pushed by digest".
           outputs: >-
             type=image,name=ghcr.io/hdl-tools/hdl-bag-tools,push-by-digest=true,
             name-canonical=true,push=${{ github.event_name != 'pull_request' }}
           cache-from: type=gha,scope=${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
-      # Through a file rather than a job output: a matrix job's outputs are taken from one
-      # instance wholesale, so the other architecture's digest would always come back empty.
+      # ADR-0012, "One tools image job per architecture, pushed by digest".
       - name: Export the digest
         if: github.event_name != 'pull_request'
         run: |

@@ -2,10 +2,7 @@
 // Copyright 2026 The hdl-bag Authors
 //
 // Registers on the solver's own step, for the formal environment (hdl_bag.formal_gen).
-// Read by Yosys's own frontend (read_verilog -formal), where always @($global_clock) updates
-// on every solver step whatever the design's clocks do. yosys-slang has no such construct: a
-// register on a net marked (* gclk *) is clocked by an ordinary free net there. The slang-read
-// property modules instantiate these (read_slang --extern-modules), one per initial value.
+// ADR-0007, "Solver-step registers in plain Verilog for Yosys's frontend".
 
 `default_nettype none
 

@@ -133,28 +133,13 @@ module bag_axi_dw #(
     $fatal(1, "bag_axi_dw: MaxReads must be at least 1");
   end
 
-  // A struct is one signal to Verilator, so these, which carry both directions between the
-  // ports and the PULP converter, made a combinational loop no bit takes (UNOPTFLAT, #196;
-  // Yosys finds none). split_var has it analyse them field by field.
+  // ADR-0012, "Verilator split_var on the bag_axi_dw converter structs".
   slv_req_t  slv_req_in /*verilator split_var*/;
   slv_req_t  slv_req /*verilator split_var*/;
   slv_resp_t slv_resp_out /*verilator split_var*/;
   slv_resp_t slv_resp /*verilator split_var*/;
 
-  // Exclusive accesses through the PULP converter, which ignores AxLOCK. An in-house
-  // replacement for it must keep exclusive accesses legal itself, and should then carry an
-  // over-long one (below) through as exclusive rather than make it fail.
-  //
-  // Upsizing: axi_dw_upsizer widens every modifiable INCR burst, so an exclusive access could
-  // leave it misaligned to its new total (AXI A7.2.4: 2 beats of 4 bytes at 0x...08 became
-  // 1 beat of 64). Exclusive accesses enter it non-modifiable: it passes them on beat for beat.
-  //
-  // Downsizing: axi_dw_downsizer splits each wide beat, so an exclusive access could leave it
-  // with more than the 16 beats A7.2.4 allows (16 beats of 8 bytes became 32 of 4). Such an
-  // access goes on as a normal one, so it fails as an exclusive access may: a read's OKAY
-  // says so, and a write's beats go with no byte strobe set, so no byte changes and its OKAY
-  // says so too (owner, 2026-11-12). A write still reaches the slave: one acting on any write,
-  // whatever its strobes, sees it.
+  // ADR-0003, "Exclusive accesses through the AXI data width converter".
   // $clog2 returns a signed integer: cast, or slang reports the conversion (random seed 0).
   localparam int unsigned MstMaxSize = unsigned'($clog2(MstDataWidth / 8));
   localparam bit Downsize = SlvDataWidth > MstDataWidth;
@@ -181,18 +166,7 @@ module bag_axi_dw #(
   mst_req_t  mst_req;
   mst_resp_t mst_resp;
 
-  // D88 (owner, 2026-11-14): downsized write responses. axi_dw_downsizer answers a write with
-  // a response it merges for the write its W side is on (pulp-platform/axi issue 289): while
-  // a finished write's B waits for BREADY, the W side moving on changes it (SLVERR became
-  // OKAY), and with the W side idle the merge restarts each cycle, so on a write split into
-  // several narrow bursts (over 256 narrow beats) an error on an earlier one could be lost.
-  // Here each write the converter takes gets an entry, in AW order, that merges the narrow
-  // responses the converter absorbs (by ID: the oldest open entry, since one ID's narrow
-  // responses come in order); the B it forwards answers with its entry merged with its own
-  // narrow response, which waits with it, so the answer holds. A burst the downsizer cannot
-  // split (WRAP, or a multi-beat FIXED one: bursts.py, D34) it answers itself from an
-  // internal error slave on the same B path, unseen here; its entry says so and answers
-  // SLVERR, as the error slave does. An in-house downsizer should merge per write itself.
+  // ADR-0003, "Downsized write responses merged per write".
   typedef struct packed {
     logic           valid;
     logic           own;   // the downsizer refuses it and answers it itself

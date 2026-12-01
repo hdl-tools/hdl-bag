@@ -37,7 +37,7 @@ from hdl_bag.regress.generate import check, random_config
 from hdl_bag.regress.space import Dimensions, dimensions
 
 Status = Literal["pass", "fail", "timeout", "generator"]
-# Seed j of a run is BASE * SPAN + j, so runs with consecutive bases (dates) never overlap.
+# ADR-0010, "Regress seed spacing".
 SPAN = 10_000
 DEFAULT_BUDGET_S = 600.0
 MIN_TASK_S = 30.0

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The hdl-bag Authors
 //
-// AXI4 port-protocol properties (Phase 5 PR 2b, D60): BAG's own, since the public ZipCPU
-// full-AXI4 files are deliberately non-functional. References are to AMBA AXI IHI0022.
+// AXI4 port-protocol properties. References are to AMBA AXI IHI0022.
+// ADR-0007, "AHB-Lite and AXI4 property files are written in-house".
 //
 // One instance watches one AXI4 port of the top. DesignIsSlave says which side the design
 // is on: each rule is asserted on what the design drives and assumed on what the
@@ -12,21 +12,7 @@
 // is synchronous to ACLK. A cycle in reset (rst_ni low at that edge or at the edge before)
 // checks nothing: a reset abandons every transfer.
 //
-// Transaction tracking covers every ID (D64) and stays small: write data is matched to
-// write addresses in order through a bounded FIFO (W may come before its AW, A3.3.1);
-// completed writes owed a response, and outstanding reads with their lengths and beats so
-// far, are kept in two tables of the port's own IDs. A response must match the oldest open
-// entry of its ID, so the environment slave can answer only what it was asked, and the
-// design only what it was asked, on every ID in every trace. Each table holds
-// MaxOutstanding entries over all IDs, and the environment keeps within that: an
-// environment master opens no more (tracker_has_room_* assumed), and an environment slave
-// holds AWREADY, WREADY or ARREADY low while the table they would fill is full, as a slave
-// of that acceptance capability may. On the design's side tracker_has_room_* is still
-// asserted, so a gap in that cap fails rather than passing silently. A crossbar may
-// legally keep more open on one port than the tables hold (axi_xbar_pow2: 5 reads to one
-// slave); those states go unexplored. 4 by default (D66): 8 nearly tripled the protocol
-// bmc's run time on axi_xbar_rules (profiled at depth 12), while 4 costs almost nothing.
-// Per-class formal (Phase 5 PR 4) revisits the bound.
+// ADR-0007, "AXI4 transaction tracker covers every ID with bounded tables".
 //
 // The checks:
 //   handshake  VALID and its payload hold from VALID until READY, on every channel (A3.2.1)
@@ -405,10 +391,7 @@ module bag_faxi4 #(
   assign full_o = live && (rn == Full || bn == Full);
 
   // ---------------------------------------------------------------- assert or assume
-  // The design's rules are asserted at each edge. The environment's are assumed at every
-  // solver step: the values an edge samples are then legal too, and so is what the design
-  // passes on combinationally to a port whose checker asserts at every step (ZipCPU's
-  // AXI4-Lite files). Assumed only at edges, the last step of a trace was left free.
+  // ADR-0007, "Assertions at each edge, assumptions at every solver step".
   if (DesignIsSlave) begin : gen_design_is_slave
     // The environment is the master: its requests are assumed, the design's responses
     // asserted.

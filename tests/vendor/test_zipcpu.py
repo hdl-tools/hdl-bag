@@ -37,7 +37,8 @@ def test_every_vendored_file_carries_the_apache_header() -> None:
     for name in _script().FILES:
         head = (DEST / name).read_text(encoding="utf-8")[:2000]
         assert "Apache License, Version 2.0" in head, name
-        assert "not intended to be functional" not in head, name  # D60: no redacted subsets
+        # ADR-0007, "ZipCPU files are vendored whole, not as redacted subsets".
+        assert "not intended to be functional" not in head, name
 
 
 def test_the_generator_uses_exactly_the_vendored_checkers() -> None:

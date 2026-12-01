@@ -52,54 +52,23 @@ from hdl_bag.tests_gen.route_model import decide, fallback, window
 if TYPE_CHECKING:
     from hdl_bag.formal_gen import Checker
 
-# Bounded depth of a route job whose unit spans clock domains, in solver steps (free clocks:
-# about two per edge), plus ROUTE_DEPTH_PER_HALVING for each halving of a bridge's data width
-# after the first (each narrow transfer is another APB access). Measured: mixed_cdc_chain's
-# br_per (a round trip through axi_cdc, no conversion) reached its last cover at step 21;
-# bridges_pulp's br_per (64 to 32 bits) passed with every cover at 24 and timed out at 28;
-# mixed_narrow_apb's br_c8 (64 to 8 bits) reached its last cover at step 33.
-# A route job's cover task searches this many times as deep as its bmc (D108). A cover search
-# ends at the last cover reached, so the margin costs nothing where every cover is reachable;
-# regress seeds reached covers just past the bmc's depth (step 8 of 8 edges, step 33 of 24
-# steps). The bmc keeps its depth, as the protocol job's does (D79): a cover reached past it
-# shows the check can fire there, but the bmc did not check that far.
+# ADR-0008, "Route job depth and cover margin across clock domains".
 ROUTE_COVER_MARGIN = 2
 ROUTE_DEPTH = 24
 ROUTE_DEPTH_PER_HALVING = 6
-# A unit in one clock domain runs on one clock, for ROUTE_CYCLES edges plus
-# ROUTE_CYCLES_PER_HALVING per halving of a bridge's data width (an AXI4-Lite to 8- or 16-bit
-# APB bridge's read response came at edge 8). A crossbar gets no more: at 12 edges
-# mixed_cdc_chain's reached only edge 10 in 20 minutes.
+# ADR-0008, "Route job edges within one clock domain".
 ROUTE_CYCLES = 8
 ROUTE_CYCLES_PER_HALVING = 2
-# A bridge with a FIFO holds the request and the response: mixed_lite_shared's br_ahb
-# (AXI4-Lite to AHB-Lite, same width, FIFO depth 2) reached its upstream B handshake at step 9
-# (nightly 43207958073 left it unreached at 8); bridges_inhouse's br_ahb (AXI4 64 bits to
-# AHB-Lite 32, FIFO depth 2) raised R with RREADY held low at step 12 (D38; nightly
-# 43857522665 left it unreached at 12).
+# ADR-0008, "Route job steps for a bridge with a FIFO".
 ROUTE_CYCLES_PER_FIFO = 3
-# A fabric's mid-point FIFO and cuts each delay W behind AW by an edge: axi_shared_fixed's bus
-# (FIFO depth 2, then multicut-3) raised W at a slave with WREADY held low at step 8 (D38;
-# nightly 43857522665 left it unreached at 8), while two stages (mixed_shared_chain: a FIFO
-# and a cut) reached every cover in 8. Each stage past the first two adds an edge.
+# ADR-0008, "Route job edges for a mid-point FIFO and cuts".
 ROUTE_MIDPOINT_FREE_STAGES = 2
 ROUTE_CYCLES_PER_MIDPOINT_STAGE = 1
-# An AXI4-Lite bridge with a FIFO across domains (axi_lite_dw_converter, axi_fifo, axi_cdc,
-# axi_lite_to_apb) answers later: bridges_pulp_cdc's br_per (64 to 32 bits) and
-# mixed_narrow_apb's br_c8 (64 to 8) reached their upstream B and R handshakes at step 33
-# (bridges_pulp_cdc's left unreached at 24 in nightlies 43047322627 and 43328525704). Such a
-# unit gets at least this many steps.
+# ADR-0008, "Route job depth for an AXI4-Lite bridge with a FIFO across domains".
 ROUTE_DEPTH_LITE_FIFO = 34
-# A bridge across domains whose data path widens (axi_dw upsizer on the far side of the
-# crossing) answers later still: bridges_inhouse_cdc's br_ahb (AXI4 32 bits to AHB-Lite 64)
-# raised B and R with READY held low at step 31 (D38; nightly 43857522665 left them, and
-# bridges_pulp_cdc's br_aon, AXI4 32 to AXI4-Lite 64, unreached at 24). Such a unit gets at
-# least this many steps.
+# ADR-0008, "Route job depth for a widening bridge across domains".
 ROUTE_DEPTH_UPSIZE = 32
-# Scoreboard entries per master and request channel (D71): an AXI4 master keeps at most 4
-# transactions open (bag_faxi4's tables, D66), and the environment keeps the others within
-# the same bound; an AHB-Lite master has one address phase beyond its data phase; the APB
-# mux passes its one master's setup phase on in the same cycle.
+# ADR-0009, "Route scoreboard entries per master and request channel".
 SCOREBOARD = {Protocol.AXI4: 4, Protocol.AXI4_LITE: 4, Protocol.AHB_LITE: 2, Protocol.APB3: 1,
               Protocol.APB4: 1}  # fmt: skip
 BRIDGES = ("bag_ahb2apb", "bag_ahb2axi", "bag_apb2ahb", "bag_apb2axi", "bag_axi2ahb",
@@ -617,8 +586,7 @@ class _Harness:
         self.delivered(takes, tw, ns)
         if by_id or nm == 1:
             return
-        # D78: no two masters' requests to one slave with the same address, write and
-        # non-secure bit are open at once, so a slave-port request matches one master.
+        # ADR-0009, "Route scoreboard matches a slave-port request to one master".
         for ch in channels:
             for m2 in range(nm):
                 for m in range(nm):

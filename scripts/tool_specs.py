@@ -17,9 +17,7 @@ from pathlib import Path
 
 REPO = Path(__file__).parents[1]
 LOCK = REPO / "tools.lock"
-# Recorded SHA-256 of every pinned archive. A sidecar rather than more keys in tools.lock,
-# because the lock is passed verbatim to `docker build --build-arg` by tools-image.yml and
-# parsed as strict KEY=VALUE by tests/flows/test_lint.py; hashes there would break both.
+# ADR-0012, "Tool digests in a sidecar file".
 DIGESTS = REPO / "tools" / "tools.sha256"
 
 LINUX = "linux-x64"
@@ -81,7 +79,7 @@ TOOLS: tuple[Tool, ...] = (
         lock_key="VERILATOR_VERSION",
         executable="verilator",
         bin_dir="verilator/bin",
-        assets={},  # no prebuilt binary exists for either platform
+        assets={},  # no prebuilt binary exists for any platform
         source="https://github.com/verilator/verilator.git",
     ),
     Tool(

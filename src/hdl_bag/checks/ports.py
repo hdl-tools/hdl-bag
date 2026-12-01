@@ -139,8 +139,7 @@ def check_fabrics(ctx: Context) -> None:
         if name and (ids := ctx.fabric_id_widths(name)) and ids[1] > MAX_SLAVE_ID_WIDTH_WARN:
             ctx.report("FAB-ID-GROWTH", row["Fabric"],
                        f"slave-side ID width of {name} is {ids[1]} bits (> {MAX_SLAVE_ID_WIDTH_WARN})")  # fmt: skip
-        # Each master port's bag_axi_guard counts in flight per full ID (D65): its tables
-        # double with every master-side ID bit. Not a limit, only a cost the user should see.
+        # ADR-0004, "Guard tables grow with master-side ID width".
         manifest = ctx.registry.get(template) if template else None
         guarded = manifest is not None and GUARD_SOURCE in manifest.sources
         if (
@@ -363,9 +362,8 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
              if b.template == "bag_axi2ahb" and fabrics[b.upstream].protocol == "AXI4-Lite"}  # fmt: skip
     # Per tied port: the masters whose writes reach it through such a bridge, and the first such.
     split: dict[str, tuple[list[str], str]] = {}
-    # D109 extended (seed 202611260035): a bus narrower than a word without byte strobes
-    # further on (an APB3 bus, or a PSTRB tie) splits each write into writes of its width, and
-    # each stores the whole word. Per such bus or port: the masters, and the first narrow bus.
+    # ADR-0002, "Narrow bus without byte strobes splits each write".
+    # Per such bus or port: the masters, and the first narrow bus.
     narrow: dict[str, tuple[list[str], Fabric]] = {}
     bridges = {b.name: b for b in spec.bridges}
     for m in spec.masters:

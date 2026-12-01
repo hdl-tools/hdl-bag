@@ -35,9 +35,7 @@ from hdl_bag.templates import builtin_registry
 from hdl_bag.tests_gen.route_model import denied, fallback, window
 
 DECODER = "rtl/inhouse/bag_addr_decode.sv"
-# The error a master's guard answers, as the generated tests expect it: DECERR for a miss
-# with no default slave unless SLVERR is chosen, and DECERR for a default-slave master's own
-# denials (D32).
+# ADR-0001, "Guard error response for misses and default-slave denials".
 _RESP = {"SLVERR": 2, "DECERR": 3, "default-slave": 3}
 
 

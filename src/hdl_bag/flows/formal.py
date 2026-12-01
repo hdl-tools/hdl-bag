@@ -40,9 +40,8 @@ if TYPE_CHECKING:
 Mode = Literal["bmc", "prove", "cover"]
 MODES: Final = ("bmc", "prove", "cover")
 
-# SBY v0.69 is the SymbiYosys of the pinned OSS CAD Suite (tools.lock OSS_CAD_SUITE_DATE).
-# SBY takes its version from that build, so the pin cannot be derived from the lock. Bumping
-# the suite updates SymbiYosys.pinned below, the version table in
+# ADR-0012, "SBY version pin follows the OSS CAD Suite build".
+# Bumping the suite updates SymbiYosys.pinned below, the version table in
 # docs/manual/chapters/install.tex and that chapter's not-pinned example, together;
 # test_pinned_versions_match_tools_lock holds the date beside the pin to the lock.
 # The hour is padded with a space, not a zero ("SBY  0:07:46 [job] ...").
@@ -285,9 +284,7 @@ def run_sby(job: Path, root: Path, *, timeout: float | None = None,
     version = tool_version(backend)
     notes = () if backend.is_pinned(version) else (
         f"sby {version or '(version unknown)'} is not the pinned {backend.pinned}",)  # fmt: skip
-    # SBY's own timeout option crashes in v0.69, so the time limit is enforced here. SBY
-    # starts Yosys and the solvers as children, so the whole process group is stopped: on a
-    # timeout, and on anything else that ends the wait (Ctrl-C included).
+    # ADR-0007, "Formal runner enforces its own time limit".
     args = [exe, "-f", job.name, *([task] if task else [])]
     with subprocess.Popen(args, cwd=job.parent, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, encoding="utf-8",

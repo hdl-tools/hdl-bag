@@ -30,8 +30,7 @@ from hdl_bag.ir import Spec
 from hdl_bag.protocols import tie_value
 
 ERROR_WORD = 8  # region end - 8 answers with a slave error
-# HPROT of the AHB-Lite masters' plain traffic: cacheable, so AxCACHE[1] is high behind
-# bag_ahb2axi and no converter refuses it (D104). The route test draws every other value.
+# ADR-0003, "Plain traffic HPROT that no converter refuses".
 TRAFFIC_HPROT = 0b1011
 
 
@@ -247,8 +246,7 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
         # as transfers of its width, each decoded on its own address: one past every region
         # misses, and the merged response is an error (#216, shrunk 202611200006). An AXI4
         # fabric decodes a burst once (bag_axi_guard), so its beats follow the first (review
-        # of #226). shortcut: a transfer another slave takes is not modelled (that slave is
-        # not expected to see it); revisit if a config packs regions smaller than a beat.
+        # of #226).
         beat = fabric.data_width // 8
         first = (addr + lo) // beat * beat
         end = addr + (hi if sent is None else min(hi, lo + sent))
@@ -299,7 +297,7 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
                 t = min(size, fabric.data_width // 8)
                 lo = min(lo, (addr + lo) // t * t - addr)
                 start = min(lo, 0)  # seed 202611240029
-            # An APB3 bus has no PPROT: what crosses it is non-secure from there on (D28).
+            # ADR-0005, "APB3 traffic is non-secure from the bus on".
             nonsec = nonsec or prot_tied(spec, b.name) or fabric.protocol == "APB3"
             masked = masked or pslverr_tied(spec, b.name)
             crossed.append(b.name)

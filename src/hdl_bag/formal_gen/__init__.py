@@ -98,34 +98,18 @@ from hdl_bag.protocols import AXI_FAMILY, PROTO_TOKEN, TIE_WRITE_STROBE, Protoco
 if TYPE_CHECKING:
     from hdl_bag.formal_gen.units import Unit
 
-# k-induction depth for the assertions, in solver steps. The quiet property depends on the
-# reset state and the synchronizer's stage count, so a few steps make it inductive (demo_ss
-# proves at 6).
+# ADR-0008, "k-induction depth for the assertions".
 PROVE_DEPTH = 6
-# Cover search depth in solver steps. With free clocks each clock edge takes steps of its
-# own: a signal behind a bridge and a clock crossing needs edges of every clock on the way,
-# then a reset. The formal corpus tunes this per config class (Phase 5 PR 4). Seed
-# 202611170026 reached its last reset cover at step 40 (#194); the assertions are proved by
-# k-induction, so a deeper search costs no checking, and it ends at the last cover reached.
+# ADR-0008, "Cover search depth".
 COVER_DEPTH = 80
 
-# Bounded depth for the protocol checkers, in solver steps: their transaction counters have
-# no invariant tying them to the fabric's state, so they are checked to a depth, not proved.
-# Owner (2026-11-08): 16, about 40 s on axil_shared_fixed and axil_xbar_rules (20 took them past
-# 10 minutes). D79 (owner, 2026-11-12): the bmc stays at 16 on every design; each port's covers
-# run in a task of their own at 1.5 times that port's path depth (formal_gen.depth, D77,
-# D116), so a cover reached past step 16 shows the check can fire there, but the bmc did not
-# check that far.
+# ADR-0008, "Bounded depth for the protocol checkers".
 PROTOCOL_DEPTH = 16
 
 ENGINE = "smtbmc yices"
-# The decode harness is combinational: one step checks every input (D69).
+# ADR-0008, "Decode harness depth of one step".
 DECODE_DEPTH = 1
-# The protocol job's engine (D67). With BAG's AXI4 checker, yices needed over 30 minutes per
-# step past step 13 on axi_xbar_rules (stopped at 40 minutes in step 14); bitwuzla checks all
-# 16 steps in about 4 minutes, abc bmc3 in about 2, boolector in 15. Bitwuzla runs under
-# smtbmc like yices, so counterexamples name their assertion as before. The cover task stays
-# on yices: there bitwuzla was slower (over 15 minutes against yices's 4:40).
+# ADR-0007, "Protocol job engine choice".
 PROTOCOL_ENGINE = "bmc: smtbmc bitwuzla\ncover: smtbmc yices"
 
 # The solver-step registers (formal/bag_step.v), copied next to the jobs; BAG's own AXI4 and
@@ -145,7 +129,7 @@ _CHECKER = {("axil", False): "faxil_slave", ("axil", True): "faxil_master",
 class Watch:
     """One top-level signal the property watches in reset."""
 
-    name: str  # top-level port name
+    name: str
     width: int
     quiet: int  # its value while the domain is in reset
     assert_: bool  # True: the design drives it (assert); False: the environment does (assume)
@@ -626,16 +610,11 @@ def _checker(spec: Spec, bus: Bus, chk: Checker, dom: Domain,
         conns = [(".PCLK", dom.clock), (".PRESETn", f"!{dom.checker_reset}")]
         conns += [(f".{p}", _value(spec, bus, s, port)) for p, s in _APB.items()]
         if chk.vendor == "fapb_slave":
-            # BAG's fabric holds PREADY high while PSEL is low, in reset too (D61, owner).
-            # The spec leaves PREADY undefined while PSEL is low; fapb_slave wants it low in
-            # and just after reset (when PSEL is low), so it sees PREADY only with PSEL.
+            # ADR-0005, "APB PREADY held high while PSEL is low".
             psel = _value(spec, bus, "psel", port)
             conns = [(c, f"({v} && {psel})" if c == ".PREADY" else v) for c, v in conns]
         else:
-            # fapb_master assumes what the slave drives. The spec defines PREADY only while
-            # PSEL is high, and PSLVERR only in a completing access, so the checker sees just
-            # that part: outside it the slave stays free, which is what makes the fabric's own
-            # gating (D61) visible to the checkers on its master ports (formal review of #46).
+            # ADR-0005, "APB slave signals seen by fapb_master only where defined".
             psel, penable = _value(spec, bus, "psel", port), _value(spec, bus, "penable", port)
             pready = _value(spec, bus, "pready", port)
             gated = {".PREADY": f"({pready} && {psel})"}
@@ -662,8 +641,7 @@ _FAXI4 = ("awvalid", "awready", "awid", "awaddr", "awlen", "awsize", "awburst", 
           "rvalid", "rready", "rid", "rdata", "rresp", "rlast")  # fmt: skip
 
 
-# D81: the LatencyMode values with a spill register on AW in front of the crossbar's demux and
-# none on W (axi_pkg: DemuxAw without DemuxW).
+# ADR-0002, "LatencyMode values with a spill register on AW only".
 AW_SPILL_ONLY = ("CUT_SLV_AX", "CUT_ALL_AX")
 XBARS = ("bag_axi_xbar", "bag_axil_xbar")
 
@@ -1100,8 +1078,7 @@ def direction_macro(port: str, kind: str) -> str:
     return f"BAG_{kind.upper()}S_{port}"
 
 
-# The covers only a write or only a read makes (D92). The others (a wait state, an error, a
-# burst beat, a full table) either one makes; a split task keeps them with the writes.
+# ADR-0009, "Covers split between the write and read tasks".
 _WRITE_EVENTS = frozenset({"aw_stall", "w_stall", "b_stall", "write", "b_error", "multi_write",
                            "w_first"})  # fmt: skip
 _READ_EVENTS = frozenset({"ar_stall", "r_stall", "read", "r_error", "same_id"})
@@ -1216,8 +1193,7 @@ def render_protocol_sby(spec: Spec, netlist: Netlist, top: str, files: list[str]
     copy = [("rtl", "../rtl"), (step, step), *((f, f) for f in own)]
     if found:
         copy.append(("zipcpu", "vendor/zipcpu"))
-    # A design in one clock domain has no clock ratio to explore: one clock, so each solver
-    # step is an edge (free clocks cost about two steps an edge; formal corpus, D77).
+    # ADR-0007, "Free clocks only across clock domains".
     multi = len({c.domain for c in spec.clocks}) > 1
     tasks = protocol_tasks(spec, netlist)
     # SBY v0.69 takes one task name before a colon.
@@ -1279,8 +1255,7 @@ def render_route_sby(spec: Spec, unit: "Unit", files: list[str], incdirs: list[s
     copy = [("rtl", "../rtl"), *((f, f) for f in own)]
     if zips:
         copy.append(("zipcpu", "vendor/zipcpu"))
-    # A unit in one clock domain has no clock ratio to explore: one clock (free clocks cost
-    # two solver steps an edge and the logic that models them).
+    # ADR-0007, "Free clocks only across clock domains".
     multi, depth = route_depth(unit)
     job = sby_job(top=unit.module, files=[*files, *own, props], incdirs=incdirs,
                   depths={"bmc": depth, "cover": depth * ROUTE_COVER_MARGIN},

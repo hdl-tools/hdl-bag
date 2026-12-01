@@ -29,6 +29,7 @@ bus models, coverage) and `formal_gen/` (generated SymbiYosys jobs).
 | `src/hdl_bag/bursts.py` | AXI4 burst refusal logic, shared by `bag check` and the tests |
 | `examples/` | The example workbooks (`apb_min`, `mcu_ahb`, `soc_4x8`) and their `header.txt`, rebuilt from `tests/examples/build.py` |
 | `docs/manual/` | The LaTeX user manual |
+| `docs/adr/` | Architecture decision records. A code comment `ADR-NNNN, "<title>"` points at the entry of that title |
 | `tests/<area>/` | Tests, mirroring the source |
 | `tests/configs/` | The gate corpora and their committed IR |
 | `tests/examples/` | The example workbooks' builder and tests. Not part of the gate corpora |

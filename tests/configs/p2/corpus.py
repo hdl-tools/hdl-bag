@@ -257,7 +257,7 @@ BUILT: dict[str, Callable[[], Cfg]] = {
     for f in (apb4_min, apb3_wide, apb4_rules, ahb_single, ahb_rr, ahb_fixed, ahb2apb_cdc,
               nested_deep, multi)
 }  # fmt: skip
-# Hand-written IR files that predate the DSL (PR 3/PR 4); part of the 10.
+# Hand-written IR files that predate the DSL (PR 3/PR 4).
 LEGACY = ("ahb2apb_pt", "ahb2apb_nested")
 
 

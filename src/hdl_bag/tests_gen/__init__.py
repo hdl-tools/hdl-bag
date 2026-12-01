@@ -91,8 +91,7 @@ def _any_pair(spec: Spec, path: Callable[[Spec, Any, Any], Any]) -> bool:
     return any(path(spec, m, s) for m in spec.masters for s in spec.slaves)
 
 
-# Timeouts are a few times the longest run seen (the route test on demo_ss, the largest config,
-# stays under 1 ms of simulated time), so a deadlocked design fails within minutes.
+# ADR-0010, "Generated test timeouts".
 TESTS: tuple[GeneratedTest, ...] = (
     GeneratedTest("every_master_reaches_what_the_model_says", 3000, lambda _: True),
     GeneratedTest("arbitration_follows_the_fabric_policy", 50, lambda s: any(
@@ -118,7 +117,7 @@ TESTS: tuple[GeneratedTest, ...] = (
         crossbar_path(s, f, m) for f in s.fabrics for m in s.masters)),
     GeneratedTest("narrow_apb_behind_axi2apb_keeps_lanes_strobes_and_errors", 200, lambda s: _any_pair(s, narrow_apb_path)),
     GeneratedTest("unaligned_axi_writes_store_only_their_bytes", 200, _unaligned_path),
-    # Seed 202611240029: 12 pairs behind bag_axi2ahb byte writes took 342 us.
+    # ADR-0010, "Generated test timeouts".
     GeneratedTest("an_error_on_any_beat_of_a_split_access_reaches_the_master", 1000, _split_path),
     GeneratedTest("axi4_burst_shapes_match_the_model", 3000, lambda s: _any_pair(s, burst_shapes)),
     GeneratedTest("single_bytes_reach_both_ends_of_every_region", 1000, lambda s: any(

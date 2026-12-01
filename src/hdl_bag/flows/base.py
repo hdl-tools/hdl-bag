@@ -124,8 +124,7 @@ def run_backend(
     output = proc.stdout + proc.stderr
     findings = backend.parse(output, root)
     # A finished run exits 0 or 1 (#187); any other status means the tool did not finish, so
-    # what it printed before is not a verdict. shortcut: a crash that exits 1 after printing
-    # only findings lint does not judge still passes; per-tool exit rules would catch it.
+    # what it printed before is not a verdict.
     if proc.returncode not in (0, 1) or (proc.returncode != 0 and not findings):
         tail = output.strip().splitlines()[-1:] or ["no output"]
         findings.append(

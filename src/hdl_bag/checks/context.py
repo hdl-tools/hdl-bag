@@ -301,9 +301,7 @@ class Context:
                     frow["Data width (bits)"], 1
                 ):
                     types.append("dw")
-                # D33: width conversion stays on the AXI4 side of the protocol adapter, so
-                # an AXI4 port on an AXI4-Lite fabric converts width before it becomes Lite
-                # (a narrow AXI4 access never turns into a full-width Lite access).
+                # ADR-0002, "Width conversion on the AXI4 side of the protocol adapter".
                 if p_proto == Protocol.AXI4 and "pc" in types and "dw" in types:
                     types.remove("dw")
                     types.insert(types.index("pc"), "dw")

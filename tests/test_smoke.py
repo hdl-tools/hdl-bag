@@ -14,10 +14,7 @@ import pytest
 from smoke import _LINT, _ROUTE, SMOKE, matches
 
 REPO = Path(__file__).parents[1]
-# Compute seconds from tests/eda_durations.json. The cold CI run of #43 took 6:52 on its
-# slowest of four shards for about 1180 s; PR 3's smoke run 42610438783 (cold Verilator builds
-# after D73) took 9:31 on its slowest for 2501 s. 3200 s keeps a cold run near 12 minutes, under
-# the 15 of D58 (owner, 2026-11-09).
+# ADR-0011, "Time budget of the smoke subset".
 BUDGET_S = 3200
 
 
@@ -38,8 +35,7 @@ def test_every_smoke_pattern_selects_an_eda_test() -> None:
     assert [p for p in SMOKE if not any(matches(t, p) for t in eda)] == []
     smoke = _collect("eda and smoke")
     assert 0 < len(smoke) < len(eda)
-    # The golden config's lint and simulation are in it whole: both port styles and every
-    # route-simulation part. (Its formal corpus tasks are not: the nightly runs them, D76.)
+    # ADR-0011, "Golden config is in the smoke subset whole except formal".
     golden = [
         t for t in eda if t.startswith((f"{_LINT}[golden/demo_ss", f"{_ROUTE}[golden/demo_ss"))
     ]

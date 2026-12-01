@@ -105,12 +105,12 @@ _AXI4_LITE: Final = (
     "bresp", "bvalid", "bready", "araddr", "arprot", "arvalid", "arready",
     "rdata", "rresp", "rvalid", "rready",
 )  # fmt: skip
-# hnonsec is the AMBA 5 AHB security signal (D27): AHB-Lite HPROT has no secure bit.
+# ADR-0005, "HNONSEC carries the AHB security attribute".
 _AHB_MASTER: Final = (
     "haddr", "hburst", "hmastlock", "hprot", "hnonsec", "hsize", "htrans", "hwdata", "hwrite",
     "hrdata", "hready", "hresp",
 )  # fmt: skip
-# HMASTLOCK is not forwarded to slaves in v1 (D26).
+# ADR-0005, "HMASTLOCK is not forwarded to AHB-Lite slaves".
 _AHB_SLAVE: Final = (*(x for x in _AHB_MASTER if x != "hmastlock"), "hsel", "hreadyout")
 _APB4: Final = (
     "paddr", "pprot", "psel", "penable", "pwrite", "pwdata", "pstrb", "pready", "prdata",
@@ -211,8 +211,7 @@ TIE_DEFAULTS: Final[dict[str, int]] = {
     "hprot": 0b0011,
     "pstrb": TIE_WRITE_STROBE,
 }  # fmt: skip
-# D28: a tied security attribute fails closed (non-secure), for tie-0 and tie-default.
-# The value is ORed into the tie value of the signal.
+# ADR-0005, "Tied security attributes fail closed".
 TIE_NONSECURE: Final[dict[str, int]] = {
     "hnonsec": 1, "pprot": 0b010, "awprot": 0b010, "arprot": 0b010,
 }  # fmt: skip
