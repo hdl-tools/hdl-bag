@@ -41,8 +41,9 @@ Mode = Literal["bmc", "prove", "cover"]
 MODES: Final = ("bmc", "prove", "cover")
 
 # ADR-0012, "SBY version pin follows the OSS CAD Suite build".
-# Bumping the suite updates SymbiYosys.pinned below, the version table in
-# docs/manual/chapters/install.tex and that chapter's not-pinned example, together;
+# Bumping the OSS CAD Suite (tools.lock OSS_CAD_SUITE_DATE) updates SymbiYosys.pinned below,
+# the version table in docs/manual/chapters/install.tex and that chapter's not-pinned example,
+# together;
 # test_pinned_versions_match_tools_lock holds the date beside the pin to the lock.
 # The hour is padded with a space, not a zero ("SBY  0:07:46 [job] ...").
 _LINE: Final = re.compile(r"^SBY +\d{1,2}:\d\d:\d\d \[(?P<job>[^\]]+)\] (?P<msg>.*)$")

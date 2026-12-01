@@ -48,9 +48,9 @@ Rationale: D92 (owner, 2026-11-14).
 
 Applies to: `tests/formal_gen/test_formal_corpus.py` (`ALONE`, `ALONE_TIMEOUT_S`, `ALONE_LONGER`, `alone_timeout`)
 
-Context: Some of the D92 split tasks did not pass in nightly 43566745036: they timed out at DEEP_TIMEOUT_S, an engine died beside another solver, or a runner was lost. In nightly 43587180724, every split task over 6000 s included two that timed out at 7200 s on the shared runners.
+Context: Some of the D92 split tasks did not pass in nightly 43566745036: they timed out at DEEP_TIMEOUT_S, an engine died beside another solver, or a runner was lost. In nightly 43587180724, the split tasks took over 6000 s, two of them timing out at 7200 s on the shared runners.
 
-Decision: Those tasks run alone, one per runner (pr.yml's eda-alone job, marked alone), with ALONE_TIMEOUT_S. The D94 tasks join them, and ALONE_LONGER gives cpu0_reads 5 h.
+Decision: Those tasks run alone, one per runner (nightly.yml's corpus-alone job, marked alone), with ALONE_TIMEOUT_S. The D94 tasks join them, and ALONE_LONGER gives cpu0_reads 5 h.
 
 Rationale: D93 (owner, 2026-11-14) for the first set; D94 (owner, 2026-11-15) for the tasks over 6000 s in nightly 43587180724, two of which timed out at 7200 s on the shared runners.
 

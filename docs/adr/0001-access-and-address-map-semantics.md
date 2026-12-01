@@ -102,7 +102,7 @@ Context: A fabric setting that does not apply to the fabric's protocol, such as 
 
 Decision: Such a setting is warned about and ignored, never validated. The check gives one message (FAB-NA-SETTING), and not a VALUE-ILLEGAL raised from inside resolve.
 
-Rationale: One message is what the user needs; the VALUE-ILLEGAL from inside resolve is what #156 removed.
+Rationale: One message, and not a VALUE-ILLEGAL from inside resolve (#156).
 
 ## MM-SMALL-AHB flags AHB-Lite regions under 1 KB
 

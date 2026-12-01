@@ -72,7 +72,7 @@ Context: A bridge with a FIFO holds the request and the response.
 
 Decision: Each such FIFO adds `ROUTE_CYCLES_PER_FIFO` (3) edges.
 
-Rationale: D38. mixed_lite_shared's br_ahb (AXI4-Lite to AHB-Lite, same width, FIFO depth 2) reached its upstream B handshake at step 9 (nightly 43207958073 left it unreached at 8). bridges_inhouse's br_ahb (AXI4 64 bits to AHB-Lite 32, FIFO depth 2) raised R with RREADY held low at step 12 (nightly 43857522665 left it unreached at 12).
+Rationale: mixed_lite_shared's br_ahb (AXI4-Lite to AHB-Lite, same width, FIFO depth 2) reached its upstream B handshake at step 9 (nightly 43207958073 left it unreached at 8). bridges_inhouse's br_ahb (AXI4 64 bits to AHB-Lite 32, FIFO depth 2) raised R with RREADY held low at step 12 (D38; nightly 43857522665 left it unreached at 12).
 
 ## Route job edges for a mid-point FIFO and cuts
 
@@ -102,7 +102,7 @@ Context: A bridge across domains whose data path widens (axi_dw upsizer on the f
 
 Decision: Such a unit gets at least `ROUTE_DEPTH_UPSIZE` (32) steps.
 
-Rationale: D38. bridges_inhouse_cdc's br_ahb (AXI4 32 bits to AHB-Lite 64) raised B and R with READY held low at step 31 (nightly 43857522665 left them unreached). bridges_pulp_cdc's br_aon (AXI4 32 to AXI4-Lite 64) was unreached at 24.
+Rationale: bridges_inhouse_cdc's br_ahb (AXI4 32 bits to AHB-Lite 64) raised B and R with READY held low at step 31 (D38). Nightly 43857522665 left them, and bridges_pulp_cdc's br_aon (AXI4 32 to AXI4-Lite 64), unreached at 24.
 
 ## Protocol bmc depths below PROTOCOL_DEPTH for slow configs
 

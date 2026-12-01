@@ -64,7 +64,6 @@ module bag_axi_guard #(
   localparam logic [NoMasters-1:0] MstOneHot = NoMasters'(1) << MstIdx;
   // ADR-0004, "AXI guard demux per-ID counters".
   localparam int unsigned LookBits = IdWidth;
-  // ADR-0004, "AXI guard demux per-ID counters".
 
   typedef logic [SelWidth+AddrWidth-1:0] req_addr_t;
 
@@ -165,7 +164,7 @@ module bag_axi_guard #(
       .axi_req_t  (axi_req_t),
       .axi_resp_t (axi_resp_t),
       .NoMstPorts (2),
-      .MaxTrans   (MaxTrans + 1),  // see the note at LookBits
+      .MaxTrans   (MaxTrans + 1),  // ADR-0004, "AXI guard demux per-ID counters"
       .AxiLookBits(LookBits),
       .UniqueIds  (1'b0)
   ) i_demux (

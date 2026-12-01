@@ -6,7 +6,7 @@ Choices inside the hand-written fabric RTL and in what each fabric is declared a
 
 ## Guard tables grow with master-side ID width
 
-Applies to: `src/hdl_bag/checks/ports.py` (the FAB-ID guard cost check in the fabric checks)
+Applies to: `src/hdl_bag/checks/ports.py` (rule FAB-GUARD-ID-WIDTH in the fabric checks)
 
 Context: Each master port's bag_axi_guard counts in flight per full ID.
 

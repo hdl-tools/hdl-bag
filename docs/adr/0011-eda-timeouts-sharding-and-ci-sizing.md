@@ -28,11 +28,11 @@ Rationale: D76.
 
 Applies to: `tests/mutation/test_decode_mutations.py` (`ROUTE_TIMEOUT_S`, `SLOW_CONTROLS`)
 
-Context: The sby budget of one route or decode job in a full run (#151) was 1200 s in two places, the mutation path and the control path. Only the control path carried the slow-job mitigation, so the mutation case running the identical job kept the old limit and timed out under shard load. axi_shared_fixed's route_bus measured 1027.94 s alone on a runner and over 1200 s while sharing a shard with 73 tests, which is where it failed; its clean control was 983 s in the nightly. The mutant is the harder problem: it has to find a counterexample, where the control only has to stay clean. SLOW_CONTROLS holds route jobs measured in CI near or past the budget of the full runs.
+Context: The sby budget of one route or decode job in a full run (#151) was 1200 s in two places, the mutation path and the control path. Only the control path carried the slow-job mitigation, so the mutation case running the identical job kept the old limit and timed out under shard load. axi_shared_fixed's route_bus measured 1027.94 s alone on a runner and over 1200 s while sharing a shard with 73 tests, which is where it failed; its clean control was 983 s in the nightly. The mutant is the harder problem: it has to find a counterexample, where the control only has to stay clean. SLOW_CONTROLS holds route jobs measured in CI near or past the budget of the full runs (D76).
 
 Decision: One constant, ROUTE_TIMEOUT_S, of 1800 s, used by both paths, so they cannot drift again.
 
-Rationale: #151 and D76. 1800 s is about 1.75x the alone measurement of 1027.94 s.
+Rationale: #151. 1800 s is about 1.75x the alone measurement of 1027.94 s.
 
 ## Bridge offset mutants and their configs
 
@@ -98,7 +98,7 @@ Rationale: Adding any other label would otherwise post a second, skipped `eda` c
 
 Applies to: `.github/workflows/full-eda.yml` (`full-eda-shards` job `shards` and `timeout-minutes`) and `.github/workflows/pr.yml` (`eda-shard` job)
 
-Context: A pull request runs the smoke subset (`tests/smoke.py`), under 15 minutes even with a cold cache, unless it carries the full-eda label (`full-eda.yml` runs the full list when the label is added). The full list runs on every push to main and on demand, without the deep tests (D74). The deep tests cost a great deal when solvers compete for cores. The nightly (everything, with the deep and alone tests) is `nightly.yml`.
+Context: A pull request runs the smoke subset (`tests/smoke.py`), under 15 minutes even with a cold cache, unless it carries the full-eda label (`full-eda.yml` runs the full list when the label is added). The full list runs on every push to main and on demand, without the deep tests (D74). The nightly (everything, with the deep and alone tests) is `nightly.yml`.
 
 Decision: The full list runs on 12 jobs, with a 40 minute job timeout. `suite=deep` runs only the deep tests, two at a time per job with a 3 h limit each. A select dispatch may name a deep or alone test (up to 5 h). The smoke subset stays under 15 minutes. The nightly can be dispatched on a branch to run its set before a merge.
 

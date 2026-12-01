@@ -363,7 +363,7 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
     # Per tied port: the masters whose writes reach it through such a bridge, and the first such.
     split: dict[str, tuple[list[str], str]] = {}
     # ADR-0002, "Narrow bus without byte strobes splits each write".
-    # Per such bus or port: the masters, and the first narrow bus.
+    # Per narrow bus or port without byte strobes: the masters, and the first narrow bus.
     narrow: dict[str, tuple[list[str], Fabric]] = {}
     bridges = {b.name: b for b in spec.bridges}
     for m in spec.masters:
