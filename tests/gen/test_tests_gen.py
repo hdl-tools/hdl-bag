@@ -1356,17 +1356,21 @@ def test_a_burst_read_counts_the_repeats_of_a_read(tmp_path: Path) -> None:
     assert burst_read_repeats(spec, spec.masters[0], 0x4000_0040, 3) == 2
 
 
-@pytest.mark.parametrize(("size", "repeats"), [(3, 2), (2, 1)])
+@pytest.mark.parametrize(
+    ("bits", "size", "offset", "repeats"),
+    [(64, 3, 0, 2), (64, 2, 0, 1), (128, 4, 0, 2), (64, 3, 4, 2)],
+)
 def test_a_burst_beat_wider_than_a_word_counts_its_own_split(
-    tmp_path: Path, size: int, repeats: int
+    tmp_path: Path, bits: int, size: int, offset: int, repeats: int
 ) -> None:
     """Seed 202611290004: a 128-bit AXI4 master's 16-byte burst beats cross 32-bit buses as
     4-byte transfers, and a 64-bit AXI4-Lite bus widens each to its 8-byte beat, so the 16-bit
     APB3 bus at the end reads every word twice. The burst's route covers its beat, not the
-    4-byte word a single read covers. Cut down: 8-byte beats from a 64-bit master on a 32-bit
-    AXI4 fabric; 4-byte beats fit one transfer and read each word once."""
-    spec = _twice_rewidened(tmp_path, master=("AXI4", 64, 32), second=32)
-    assert burst_read_repeats(spec, spec.masters[0], 0x4000_0040, size) == repeats
+    4-byte word a single read covers. Cut down: 8-byte (or the seed's 16-byte) beats from a
+    master on a 32-bit AXI4 fabric; 4-byte beats fit one transfer and read each word once. A
+    burst from inside a beat (review of #258) still has whole beats after its first."""
+    spec = _twice_rewidened(tmp_path, master=("AXI4", bits, 32), second=32)
+    assert burst_read_repeats(spec, spec.masters[0], 0x4000_0040 + offset, size) == repeats
 
 
 def test_ahb_aligns_a_lite_masters_beat_it_carries_as_one_axi4_transfer(tmp_path: Path) -> None:

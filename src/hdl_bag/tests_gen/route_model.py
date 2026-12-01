@@ -187,8 +187,8 @@ def _downsizes_on_axi4(bridge: Any, up: Any, down: Any) -> bool:
 
 def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
           pins: dict[str, bool], length: int = 4) -> Outcome:  # fmt: skip
-    """Where an access of LENGTH bytes (a 32-bit word unless a test sends less) from MASTER at
-    ADDR goes, and what it gets."""
+    """Where an access of LENGTH bytes (a 32-bit word unless a test sends less, or a burst's
+    wider beat) from MASTER at ADDR goes, and what it gets."""
     fabrics = {f.name: f for f in spec.fabrics}
     bridges = {b.name: b for b in spec.bridges}
     slaves = {s.name: s for s in spec.slaves}
@@ -197,8 +197,8 @@ def route(spec: Spec, master: str, addr: int, write: bool, nonsec: bool,
     # Bytes the access covers, relative to addr: [lo, hi). A write covers its LENGTH bytes
     # (added zero-strobe beats write nothing); a read can cover more (_read_cover).
     lo, hi = _read_cover(spec, master, fabric, addr) if not write else (0, length)
-    if not write and length > 4:  # a burst beat wider than a word covers its aligned beat
-        hi = max(hi, length - addr % length)
+    if not write and length > 4:  # a burst beat wider than a word: whole beats follow its first
+        hi = max(hi, length)
     # What it sends: a narrow read where _read_cover takes the bytes addressed sends LENGTH,
     # so only those can miss (CI on #226: a single byte at a region's last byte).
     sent = length if not write and (lo, hi) == (0, 4) else None
