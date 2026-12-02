@@ -103,6 +103,10 @@ SEEDS = {
                    "an AXI4-Lite fabric drops a master's tied AxCACHE, so a pc onto an AXI4 "
                    "slave drives 0b11 (the shrink cut every region; one 4 KB region for s0 was "
                    "restored by hand, else the route test's error self-check has no error word)"),
+    202611290004: ("sim", "axi4_burst_shapes_match_the_model", "#258",
+                   "a 64-bit burst beat crosses 32-bit buses as 4-byte transfers, and a "
+                   "64-bit AXI4-Lite bus widens each to its beat, so the 16-bit APB3 bus "
+                   "after reads each word twice"),
     202611280008: ("sim", "every_master_reaches_what_the_model_says", "#248",
                    "a read split by a 32-bit APB3 bus between two 64-bit AXI4-Lite buses is "
                    "widened back to the whole beat, so the 16-bit APB3 bus after reads each "
@@ -293,6 +297,16 @@ def _reads_a_word_again(spec: Spec) -> bool:
                for m, _, e in _accesses(spec, False))  # fmt: skip
 
 
+def _burst_beat_split_then_rewidened(spec: Spec) -> bool:
+    """#258: a burst beat wider than a word whose route repeats a read more often than a
+    one-word read's route says (Outcome.reads of the whole beat)."""
+    return any(rm.burst_read_repeats(spec, m, a, z) > rm.reads_per_word(
+                   spec, m, rm.route(spec, m.name, a, False, False, {}), covered=1 << z)
+               for m in spec.masters if m.protocol == "AXI4"
+               for a in rm.probes(spec) if a < 1 << m.addr_width
+               for z in range(3, (m.data_width // 8).bit_length()))  # fmt: skip
+
+
 def _rewidened_before_the_narrowest(spec: Spec) -> bool:
     """#248: a read whose AXI4-Lite re-widenings (Outcome.reads) allow more repeats than the
     other terms of reads_per_word, which look only at the narrowest bus and after."""
@@ -409,6 +423,7 @@ SIM_CASES: dict[int, Callable[[Spec], bool]] = {
     202611260015: _lite_drops_cache,
     202611900021: _fixed_priority_top_sends_one_write_at_a_time,
     202611280008: _rewidened_before_the_narrowest,
+    202611290004: _burst_beat_split_then_rewidened,
     327: _reads_a_word_again,
 }
 

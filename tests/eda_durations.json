@@ -906,6 +906,7 @@
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202611250040]": 20.53,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202611260015]": 4.0,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202611280008]": 16.99,
+ "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202611290004]": 60.0,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202611900021]": 22.77,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[327]": 19.17,
  "tests/regress/test_regress_eda.py::test_a_bridge_into_axi_onto_a_narrower_address_fabric_lints_clean": 0.84,
