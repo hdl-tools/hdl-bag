@@ -190,6 +190,7 @@ ALONE = {
     ("p3/mixed_wide_to_narrow", "cover_mem_reads"),
     ("p3/mixed_wide_to_narrow", "cover_rom_writes"),
     ("p3/mixed_wide_to_narrow", "cover_rom_reads"),
+    ("p3/axi_adapters", "cover_wide"),  # D130: unsplit, over 6000 s on the shared runners
 }  # fmt: skip
 ALONE_TIMEOUT_S = int(os.environ.get("BAG_ALONE_TIMEOUT_S", "14400"))
 ALONE_LONGER = {("golden/demo_ss", "cover_cpu0_reads"): 18000}
@@ -385,8 +386,13 @@ def test_a_split_task_still_short_runs_alone_for_four_hours() -> None:
     D94 (owner, 2026-11-15): nightly 43587180724 timed out per_reads and rom_reads at 7200 s
     (6339 s and 6132 s the run before), so every split task over 6000 s runs alone too (pmu,
     mem and ddr0 reads took 6152 to 6501 s); demo_ss cpu0_reads, at step 30 of its read after
-    14400 s alone, gets 18000 s, so the job's limit is 340 minutes (GitHub allows 360)."""
+    14400 s alone, gets 18000 s, so the job's limit is 340 minutes (GitHub allows 360).
+
+    D130 (owner, 2026-12-04): axi_adapters cover_wide, unsplit, timed out at 7200 s at step 16
+    in nightly 46908127626 (4965 to 6686 s on the nights before), the only shared task over
+    6000 s: it runs alone too."""
     assert {
+        ("p3/axi_adapters", "cover_wide"),
         ("golden/demo_ss", "cover_cpu0_writes"), ("golden/demo_ss", "cover_cpu0_reads"),
         ("golden/demo_ss", "cover_ddr0_writes"), ("golden/demo_ss", "cover_ddr0_reads"),
         ("p3/axi_adapters", "cover_cpu_writes"), ("p3/axi_adapters", "cover_cpu_reads"),
@@ -405,7 +411,8 @@ def test_a_split_task_still_short_runs_alone_for_four_hours() -> None:
     # The longest SBY limit and the run's setup fit in the job's limit.
     assert max(ALONE_LONGER.values()) + 20 * 60 <= 340 * 60
     split = {(c, t) for c, j, t in CASES if _split_port(c, t)}
-    assert split >= ALONE
+    assert ALONE - split == {("p3/axi_adapters", "cover_wide")}
+    assert ("p3/axi_adapters", "protocol", "cover_wide") in CASES
     for c, j, t in CASES:
         names = {m.name for m in marks((c, j, t))}
         assert ("alone" in names) == ((c, t) in ALONE), (c, t)
