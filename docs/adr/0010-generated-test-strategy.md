@@ -64,12 +64,12 @@ Decision: The expected set is the one measured in run 44774094594, which kept ex
 
 Rationale: The expectation was measured in run 44774094594, and agrees with the offline model's prediction.
 
-## Report-only mutation testing of the checks
+## Mutation testing of the checks runs by hand
 
-Applies to: `.github/workflows/nightly.yml` (`mutmut` job) and `pyproject.toml` (`[tool.mutmut]`)
+Applies to: `pyproject.toml` (`[tool.mutmut]`, the `mutation` dependency group)
 
-Context: The nightly runs mutation testing (D112) over the checks, against their broken-workbook tests. mutmut copies only what it mutates, so the rest of what the tests import has to be copied too. The surviving mutants are test gaps to triage, not failures.
+Context: Mutation testing over the checks, against their broken-workbook tests, finds branches no case reaches. mutmut copies only what it mutates, so the rest of what the tests import has to be copied too. The surviving mutants are test gaps to triage, not failures.
 
-Decision: The `mutmut` job is report only. It passes whatever the survivors are, and the night's result does not wait for it. Its limit is inside the step (timeout), so a run cut short still reports what it had. The `[tool.mutmut]` configuration mutates `src/hdl_bag/checks/` and selects `tests/checks/`.
+Decision: mutmut runs by hand (`uv sync --group mutation`, then `uv run mutmut run`), not in CI. The `[tool.mutmut]` configuration mutates `src/hdl_bag/checks/` and selects `tests/checks/`.
 
-Rationale: D112. The survivors are test gaps to triage rather than failures, so they must not fail the night. Putting the limit inside the step means a run that is cut short still reports what it had. The nightly's mutation testing covers the checks against their broken-workbook tests, and the files the tests import beyond the mutated ones are copied as well because mutmut copies only what it mutates.
+Rationale: D112 (owner, 2026-11-27) ran it in the nightly, report only. D132 (owner, 2026-12-05) removed that job: it never finished (3756 to 4633 of 5627 mutants at its 5 h limit, starting from zero each night), its 700 to 860 survivors a night went untriaged, and it kept the run open about 1.5 h past the night's verdict. The trial run by hand found the gaps that #206 and #207 closed.

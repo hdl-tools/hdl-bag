@@ -39,7 +39,7 @@ bag = "hdl_bag.cli:main"
 hdl-bag = "hdl_bag.cli:main"
 
 [dependency-groups]
-# D112: the nightly's mutation testing (uv sync --group mutation), locked like the rest.
+# Mutation testing, run by hand (uv sync --group mutation), locked like the rest (D132).
 mutation = ["mutmut==3.8.1"]
 dev = [
     "hypothesis>=6.100",
@@ -87,7 +87,7 @@ markers = [
 ]
 
 [tool.mutmut]
-# ADR-0010, "Report-only mutation testing of the checks".
+# ADR-0010, "Mutation testing of the checks runs by hand".
 source_paths = ["src/hdl_bag/checks/"]
 pytest_add_cli_args_test_selection = ["tests/checks/"]
 also_copy = ["tests/", "src/hdl_bag/", "README.md", "pyproject.toml"]
