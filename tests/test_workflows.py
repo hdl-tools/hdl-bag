@@ -343,25 +343,17 @@ def test_the_nightly_writes_its_report_from_the_artifacts_and_only_reports() -> 
     assert "report" not in jobs["nightly"]["needs"]
 
 
-def test_the_nightly_runs_mutmut_on_the_checks_and_only_reports() -> None:
-    """D112: mutation testing of src/hdl_bag/checks/ against tests/checks runs every night with a
-    pinned mutmut, inside a limit that still lets it report; it reports and never gates: the
-    night's result does not wait for it, and its run cannot fail the step."""
+def test_mutation_testing_runs_by_hand_not_in_the_nightly() -> None:
+    """D132 (owner, 2026-12-05, replacing D112's nightly job): the nightly's mutmut never finished
+    (3756 to 4633 of 5627 mutants at its 5 h limit, from zero each night), nobody triaged its
+    700 to 860 survivors, and it kept the run open about 1.5 h past its verdict. The pinned
+    mutmut and its configuration stay, for a run by hand (uv sync --group mutation)."""
     import tomllib
 
-    jobs = _load("nightly.yml")["jobs"]
-    job = jobs["mutmut"]
-    run = "\n".join(str(s.get("run", "")) for s in job["steps"])
-    assert "uv sync --locked --group mutation" in run  # the whole closure is locked
-    assert "timeout -k 5m 5h uv run --no-sync mutmut run" in run and "|| status=$?" in run
-    assert "exit $status" not in run  # report only: the status is shown, never raised
-    assert job["timeout-minutes"] * 60 > 5 * 3600 + 5 * 60  # the inner limit ends it first
-    assert job["continue-on-error"] is True and "mutmut" not in jobs["nightly"]["needs"]
-    upload = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/upload"))
-    assert upload["if"] == "always()"
-    assert {"out/mutmut/results.txt", "mutants/mutmut-stats.json"} <= set(
-        upload["with"]["path"].split()
+    flow = (Path(__file__).parents[1] / ".github" / "workflows" / "nightly.yml").read_text(
+        encoding="utf-8"
     )
+    assert "mutmut" not in flow
     with open(Path(__file__).parents[1] / "pyproject.toml", "rb") as f:
         project = tomllib.load(f)
     config = project["tool"]["mutmut"]
