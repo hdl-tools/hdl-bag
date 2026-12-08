@@ -299,3 +299,17 @@ def test_a_write_split_by_a_narrow_bus_never_meets_a_wider_strobeless_word(tmp_p
     APB3 bus, which has no PSTRB, so each stored the whole word (FAB-APB3-SPLIT). The draw keeps
     an APB3 bus no wider than any bus before it."""
     assert _errors(202611260035, tmp_path) == []
+
+
+def test_bag_axi2ahb_byte_writes_never_meet_an_apb3_bus_wider_than_a_byte(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D133 (seeds 202612080000, 202612080049): bag_axi2ahb fed by AXI4-Lite turns a full-word
+    write from a wider master into byte writes, and an APB3 bus wider than a byte (no PSTRB)
+    stores a whole word for each (FAB-APB3-SPLIT). The draw narrows such a bus to 8 bits; without
+    that filter both seeds get the error."""
+    for seed in (202612080000, 202612080049):
+        assert _errors(seed, tmp_path / f"on{seed}") == []
+    monkeypatch.setattr(drawer, "_no_apb3_behind_axi2ahb", lambda d: None, raising=False)
+    for seed in (202612080000, 202612080049):
+        assert any("FAB-APB3-SPLIT" in e for e in _errors(seed, tmp_path / f"off{seed}")), seed

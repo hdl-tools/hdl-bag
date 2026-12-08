@@ -345,7 +345,8 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
     becomes byte writes, so even a full-word write is corrupted: an error (D109). So is a tie,
     or an APB3 bus (no PSTRB: FAB-APB3-SPLIT), behind a bus narrower than both the word and the
     master, which splits each write into writes of its width (D109 extended, seed
-    202611260035). The buses are fabrics: a bridge's ports take its fabrics' widths."""
+    202611260035), and an APB3 bus wider than a byte behind such a bag_axi2ahb (D133, seed
+    202612080049). The buses are fabrics: a bridge's ports take its fabrics' widths."""
     from hdl_bag.ir.resolve import resolve
     from hdl_bag.tests_gen.route_model import probes, route
 
@@ -362,6 +363,8 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
              if b.template == "bag_axi2ahb" and fabrics[b.upstream].protocol == "AXI4-Lite"}  # fmt: skip
     # Per tied port: the masters whose writes reach it through such a bridge, and the first such.
     split: dict[str, tuple[list[str], str]] = {}
+    # The same per APB3 bus wider than a byte, which has no PSTRB at all (D133).
+    apb3_split: dict[str, tuple[list[str], str]] = {}
     # ADR-0002, "Narrow bus without byte strobes splits each write".
     # Per narrow bus or port without byte strobes: the masters, and the first narrow bus.
     narrow: dict[str, tuple[list[str], Fabric]] = {}
@@ -383,6 +386,11 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
                 words = [(hop, widths[hop])] if hop in widths else []
                 if bus is not None and bus.protocol == "APB3":
                     words.append((bus.name, bus.data_width))
+                    via = next((b for b in path[:k] if beats.get(b, 0) > bus.data_width > 8), None)
+                    if via is not None:
+                        masters, _ = apb3_split.setdefault(bus.name, ([], via))
+                        if m.name not in masters:
+                            masters.append(m.name)
                 thin = min(buses, key=lambda f: f.data_width)
                 for key, word in words:
                     if thin.data_width < min(word, m.data_width):
@@ -421,6 +429,15 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
                        f"PSTRB is tied on {port}: a write of part of its {widths[str(port)]}-bit "
                        "word overwrites the rest of the word. Drive PSTRB, or write whole words "
                        "only")  # fmt: skip
+    for name, (masters, via) in apb3_split.items():
+        frow = ctx.fabric_row(name)
+        if frow is not None:
+            ctx.report("FAB-APB3-SPLIT", frow["Data width (bits)"],
+                       f"APB3 bus {name} has no PSTRB, and bag_axi2ahb {via} on the way from "
+                       f"{', '.join(sorted(masters))} turns a write with clear strobes into byte "
+                       f"writes: each then stores the whole {fabrics[name].data_width}-bit word, "
+                       f"so even full-word writes are corrupted. Make {name} APB4 with PSTRB, or "
+                       "keep bag_axi2ahb off this path")  # fmt: skip
     for name, (masters, thin) in narrow.items():
         frow = ctx.fabric_row(name)
         if frow is not None and fabrics[name].protocol == "APB3":

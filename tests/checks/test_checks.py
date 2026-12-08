@@ -150,10 +150,11 @@ NO_BUS = dataclasses.replace(
 )  # fmt: skip
 
 
-def _split_before_tie(width: int = 64, tied: Literal["b2", "s0"] = "b2") -> SpecData:
+def _split_before_tie(width: int = 64, tied: Literal["b2", "s0", "APB3"] = "b2") -> SpecData:
     """D109 (seed 202611240029): a WIDTH-bit AXI4-Lite master, bag_axi2ahb onto a WIDTH-bit
     AHB-Lite bus, then bag_ahb2apb onto a 32-bit APB4 slave, with PSTRB tied on TIED (the
-    bridge b2 or the slave s0)."""
+    bridge b2 or the slave s0); or, with TIED "APB3", a 32-bit APB3 bus and slave, which have
+    no PSTRB at all (D133, seed 202612080049)."""
     c = Cfg("splittie", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")
     c.fabric("a", "AXI4-Lite", width, 32, "D0", "round-robin")
@@ -165,14 +166,15 @@ def _split_before_tie(width: int = 64, tied: Literal["b2", "s0"] = "b2") -> Spec
         "b1", **AHB_MASTER_NA
     )
     c.region("b1", "w1", 0x4000_0000, 0x1_0000)
-    c.fabric("p", "APB4", 32, 32, "D0")
+    proto, na = ("APB3", APB3_NA) if tied == "APB3" else ("APB4", APB4_NA)
+    c.fabric("p", proto, 32, 32, "D0")
     c.bridge("b2", 0x4000_0000, template="bag_ahb2apb")
     c.link("h", "b2", 0).link("b2", "p", 0).decode("b2", "PSLVERR")
     tie = {"pstrb": "tie-default"}
-    c.option("b2", **{**APB4_NA, **(tie if tied == "b2" else {})})
+    c.option("b2", **{**na, **(tie if tied == "b2" else {})})
     c.region("b2", "w2", 0x4000_0000, 0x1_0000)
-    c.slave("s0", "APB4", 32, 32, "D0").link("p", "s0", 0)
-    c.option("s0", **{**APB4_NA, **(tie if tied == "s0" else {})})
+    c.slave("s0", proto, 32, 32, "D0").link("p", "s0", 0)
+    c.option("s0", **{**na, **(tie if tied == "s0" else {})})
     c.region("s0", "regs", 0x4000_0000, 0x1000)
     return c.data
 
@@ -491,6 +493,14 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
      ["Fabrics row 8: APB3 bus p has no PSTRB, and the 8-bit bus p8 on the way from m0 splits "
       "each write into 8-bit writes: each then stores the whole 16-bit word, so even full-word "
       "writes are corrupted. Make p APB4 with PSTRB, or widen p8 to 16 bits (FAB-APB3-SPLIT)"]),
+    # D133 (seed 202612080049): bag_axi2ahb's byte writes onto an APB3 bus wider than a byte.
+    ("FAB-APB3-SPLIT", _split_before_tie(tied="APB3"),
+     ["Fabrics row 7: APB3 bus p has no PSTRB, and bag_axi2ahb b1 on the way from m0 turns a "
+      "write with clear strobes into byte writes: each then stores the whole 32-bit word, so "
+      "even full-word writes are corrupted. Make p APB4 with PSTRB, or keep bag_axi2ahb off "
+      "this path (FAB-APB3-SPLIT)"]),
+    # A 32-bit beat a full 32-bit word fills is one transfer.
+    ("FAB-APB3-SPLIT", _split_before_tie(32, tied="APB3"), []),
     ("FAB-APB3-SPLIT", _two_narrow_paths(),
      ["Fabrics row 10: APB3 bus p has no PSTRB, and the 8-bit bus n1 on the way from m0, m1 "
       "splits each write into 8-bit writes: each then stores the whole 32-bit word, so even "
