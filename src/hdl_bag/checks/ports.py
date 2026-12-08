@@ -363,6 +363,7 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
              if b.template == "bag_axi2ahb" and fabrics[b.upstream].protocol == "AXI4-Lite"}  # fmt: skip
     # Per tied port: the masters whose writes reach it through such a bridge, and the first such.
     split: dict[str, tuple[list[str], str]] = {}
+    # ADR-0002, "APB3 bus behind bag_axi2ahb byte writes".
     # The same per APB3 bus wider than a byte, which has no PSTRB at all (D133).
     apb3_split: dict[str, tuple[list[str], str]] = {}
     # ADR-0002, "Narrow bus without byte strobes splits each write".
@@ -436,8 +437,8 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
                        f"APB3 bus {name} has no PSTRB, and bag_axi2ahb {via} on the way from "
                        f"{', '.join(sorted(masters))} turns a write with clear strobes into byte "
                        f"writes: each then stores the whole {fabrics[name].data_width}-bit word, "
-                       f"so even full-word writes are corrupted. Make {name} APB4 with PSTRB, or "
-                       "keep bag_axi2ahb off this path")  # fmt: skip
+                       f"so even full-word writes are corrupted. Make {name} APB4 with PSTRB or "
+                       "8 bits wide, or keep bag_axi2ahb off this path")  # fmt: skip
     for name, (masters, thin) in narrow.items():
         frow = ctx.fabric_row(name)
         if frow is not None and fabrics[name].protocol == "APB3":

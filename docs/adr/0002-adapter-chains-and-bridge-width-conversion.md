@@ -24,6 +24,16 @@ Decision: The check extends D109 to such buses and ports. The `narrow` table is 
 
 Rationale: D109 extended, found by seed 202611260035.
 
+## APB3 bus behind bag_axi2ahb byte writes
+
+Applies to: `src/hdl_bag/checks/ports.py` (the `apb3_split` table in the write-split check) and `src/hdl_bag/regress/generate.py` (`_no_apb3_behind_axi2ahb`)
+
+Context: bag_axi2ahb fed by AXI4-Lite turns a beat with some strobes clear into byte writes, so a full-word write from a beat wider than the word becomes byte writes. An APB3 bus wider than a byte has no PSTRB, so each stores the whole word.
+
+Decision: FAB-APB3-SPLIT also refuses an APB3 bus wider than a byte behind such a bag_axi2ahb whose beat (the narrower of its two buses) is wider than the bus. The `apb3_split` table is kept per bus: the masters, and the first such bridge. The random generator draws such a bus 8 bits wide.
+
+Rationale: D133 (owner, 2026-12-08), found by seeds 202612080000 and 202612080049; D109's check covered only an APB4 port with PSTRB tied.
+
 ## LatencyMode values with a spill register on AW only
 
 Applies to: `src/hdl_bag/formal_gen/__init__.py` (`AW_SPILL_ONLY`)
