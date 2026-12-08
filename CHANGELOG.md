@@ -14,9 +14,10 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
 ### Added
 
 - New `bag check` rules:
-  - `FAB-APB3-SPLIT` (error): a bus narrower than an APB3 bus's word, and than the master,
-    splits each write into narrower writes. APB3 has no PSTRB, so each one stores the whole
-    word, and even full-word writes are corrupted.
+  - `FAB-APB3-SPLIT` (error): writes reach an APB3 bus split into narrower writes, either by
+    a bus narrower than its word and than the master, or by a `bag_axi2ahb` fed by AXI4-Lite
+    whose beat is wider than the word (byte writes). APB3 has no PSTRB, so each one stores
+    the whole word, and even full-word writes are corrupted.
   - `AXI-SPLIT-REFUSED` (warning): a master or bridge has CACHE tied to 0, so the AXI4 to
     AXI4-Lite converter on its way answers SLVERR to bursts and to transfers it must split.
   - `PORTOPT-PSTRB-WORD` (warning): PSTRB is tied on an APB4 port wider than 8 bits. Tied to

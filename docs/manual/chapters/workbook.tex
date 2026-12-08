@@ -1005,7 +1005,9 @@ write leaves part of that beat clear, the bridge turns it into byte writes, and 
 stores the whole word, so even a full-word write is corrupted. The same holds behind a bus
 narrower than both the tied word and the master, which splits each write into writes of
 its width, and an APB3 bus wider than such a bus is an error too
-(\ruleid{FAB-APB3-SPLIT}), as APB3 has no PSTRB.
+(\ruleid{FAB-APB3-SPLIT}), as APB3 has no PSTRB. So is an APB3 bus wider than a byte
+behind such a \code{bag_axi2ahb}, whose beat is wider than the bus: its byte writes each
+store the whole word.
 A CACHE tied to 0 on an AXI4 master or bridge makes every access non-modifiable; where an
 AXI4 to AXI4-Lite converter on the way must split one, it answers SLVERR, and
 \cmd{bag check} warns (\ruleid{AXI-SPLIT-REFUSED}).

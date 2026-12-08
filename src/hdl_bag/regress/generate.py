@@ -142,6 +142,7 @@ def random_config(seed: int) -> Cfg:
     if rng.random() < 0.2:
         _feeder(d, bridges)
     _no_apb3_wider_than_a_bus_before_it(d)  # before its ports are drawn, which take its width
+    _no_apb3_behind_axi2ahb(d)
     for fab in list(d.fabrics.values()):
         # A direct master beside a pass-through N bridge would see other addresses
         # (DEC-MIXED-TRANSLATION).
@@ -174,6 +175,23 @@ def _no_apb3_wider_than_a_bus_before_it(d: _Draw) -> None:
     for fab in d.fabrics.values():
         if fab.proto == "APB3":
             fab.width = min(fab.width, _narrowest_into(d, fab))
+
+
+def _no_apb3_behind_axi2ahb(d: _Draw) -> None:
+    """D133 (FAB-APB3-SPLIT): bag_axi2ahb fed by AXI4-Lite turns a full-word write from a wider
+    master into byte writes, and an APB3 bus wider than a byte stores a whole word for each. Such
+    a bus is drawn 8 bits wide. This is wider than the rule, on purpose (any bag_axi2ahb fed by
+    AXI4-Lite before it, whatever the beat); narrow it if wide APB3 buses there need coverage."""
+    templates = {str(row[0]): row[1] for row in d.cfg.data.bridges}
+
+    def behind(fab: _Fabric) -> bool:
+        ups = [b for b in fab.masters if b in d.upstream]
+        return any((templates[b] == "bag_axi2ahb" and d.fabrics[d.upstream[b]].proto == "AXI4-Lite")
+                   or behind(d.fabrics[d.upstream[b]]) for b in ups)  # fmt: skip
+
+    for fab in d.fabrics.values():
+        if fab.proto == "APB3" and fab.width > 8 and behind(fab):
+            fab.width = 8
 
 
 def _narrowest_into(d: _Draw, fab: _Fabric) -> int:

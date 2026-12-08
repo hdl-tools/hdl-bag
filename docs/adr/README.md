@@ -7,7 +7,7 @@ It is written exactly so, on one line, with four digits, a comma and straight do
 | ADR | Topic | Entries |
 | --- | --- | --- |
 | [0001](0001-access-and-address-map-semantics.md) | Access and address-map semantics | 11 |
-| [0002](0002-adapter-chains-and-bridge-width-conversion.md) | Adapter chains and bridge width conversion | 5 |
+| [0002](0002-adapter-chains-and-bridge-width-conversion.md) | Adapter chains and bridge width conversion | 6 |
 | [0003](0003-axi-burst-and-converter-refusals.md) | AXI burst and converter refusals | 3 |
 | [0004](0004-fabric-internals-guards-ids-and-arbitration.md) | Fabric internals: guards, IDs and arbitration | 4 |
 | [0005](0005-protocol-tie-defaults.md) | Protocol tie defaults | 6 |
