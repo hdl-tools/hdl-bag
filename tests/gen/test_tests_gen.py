@@ -899,7 +899,7 @@ def test_a_master_behind_a_width_converter_sends_its_writes_one_at_a_time() -> N
     left, so the arbiter sees gaps in such a master's queue; the fixed-priority starvation
     check then starves with a master whose writes stay queued. On AXI4-Lite the width
     converter passes AW on through a FIFO (review of #243)."""
-    f = SimpleNamespace(name="f0", max_mst_trans=4)
+    f = SimpleNamespace(name="f0", protocol="AXI4", max_mst_trans=4)
 
     def ad(port: str, kind: str, index: int, **params: str) -> SimpleNamespace:
         return SimpleNamespace(fabric="f0", port=port, type=kind, chain_index=index, params=params)
@@ -920,14 +920,19 @@ def test_a_master_behind_a_width_converter_sends_its_writes_one_at_a_time() -> N
     assert "queued_master(SPEC, f, by_prio)" in ROUTE.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize(("max_trans", "serialised"), [(1, True), (2, False), (None, False)])
-def test_a_fabric_with_one_transaction_per_master_sends_its_writes_one_at_a_time(
-    max_trans: int | None, serialised: bool
+@pytest.mark.parametrize(
+    ("protocol", "max_trans", "serialised"),
+    [("AXI4", 1, True), ("AXI4", 2, False), ("AXI4", None, False), ("AXI4-Lite", 1, False)],
+)
+def test_an_axi4_fabric_with_one_transaction_per_master_sends_its_writes_one_at_a_time(
+    protocol: str, max_trans: int | None, serialised: bool
 ) -> None:
-    """Seed 202612130018: with Max mst trans 1 the fabric carries one write per B round trip,
-    and at one of those boundaries the low master rightly won (Max mst trans 4 passes the same
-    seed). The starvation check then has no master whose writes stay queued."""
-    f = SimpleNamespace(name="f0", max_mst_trans=max_trans)
+    """Review of #262: an AXI4 guard with Max mst trans 1 takes the next AW only once the last
+    B is back, so the low master rightly wins that round trip and the starvation check has no
+    master whose writes stay queued. An AXI4-Lite guard takes it once the last W has left, in
+    the same cycle as the mux, so fixed priority must still starve the low master there (seed
+    202612130018, which the arbiter's lock failed until the lock waited for a presented AW)."""
+    f = SimpleNamespace(name="f0", protocol=protocol, max_mst_trans=max_trans)
     masters = [SimpleNamespace(name="m1", protocol="AXI4-Lite"),
                SimpleNamespace(name="m0", protocol="AXI4")]  # fmt: skip
     spec = SimpleNamespace(masters=masters, adapters=[])

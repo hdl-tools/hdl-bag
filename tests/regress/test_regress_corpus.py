@@ -116,6 +116,10 @@ SEEDS = {
           "a split read re-widened by an AXI4-Lite bus before a downsizer reads a word once "
           "per byte at or below it (f2's address set back to 32 bits, as br1's 256 KB "
           "window aliased on 16, BRIDGE-WINDOW-RANGE, #250)"),
+    202612130018: ("sim", "axi_arbitration_rounds_starvation_and_lock", "#262",
+                   "a fixed-priority AXI4-Lite shared bus with Max mst trans 1: its arbiter "
+                   "locked onto the waiting low master while the mux held AWs back (W FIFO "
+                   "full), so it served it before the high one (D134)"),
 }  # fmt: skip
 
 
@@ -317,10 +321,10 @@ def _rewidened_before_the_narrowest(spec: Spec) -> bool:
 
 def _fixed_priority_top_sends_one_write_at_a_time(spec: Spec) -> bool:
     """A fixed-priority AXI fabric's contention test where every master but the last reaches it
-    through an AXI4 width converter, or the fabric has Max mst trans 1, so the starvation check
-    has no master whose writes stay queued (queued_master, as the test body): PULP's converters
-    take an AW only once the last write's W has left, and a one-transaction guard only once its
-    B is back, so the arbiter sees gaps in each queue."""
+    through an AXI4 width converter, or the fabric is AXI4 with Max mst trans 1, so the
+    starvation check has no master whose writes stay queued (queued_master, as the test body):
+    PULP's converters take an AW only once the last write's W has left, and a one-transaction
+    AXI4 guard only once its B is back, so the arbiter sees gaps in each queue."""
     for f in spec.fabrics:
         if f.protocol not in ("AXI4", "AXI4-Lite") or f.arbitration != "fixed-priority":
             continue
@@ -328,6 +332,22 @@ def _fixed_priority_top_sends_one_write_at_a_time(spec: Spec) -> bool:
         if found:
             by_prio = [p.port for p in sorted(found[1], key=lambda p: p.priority or 0)]
             if rm.queued_master(spec, f, by_prio) is None:
+                return True
+    return False
+
+
+def _lite_lock_while_nothing_offered(spec: Spec) -> bool:
+    """#262: a fixed-priority AXI4-Lite fabric with Max mst trans 1 and no buffering mid-point,
+    whose starvation check has a master whose writes stay queued (so it runs strictly): the
+    mux holds each AW back until the last W leaves, when a lock used to bind the low master."""
+    for f in spec.fabrics:
+        if (f.protocol != "AXI4-Lite" or f.arbitration != "fixed-priority"
+                or f.max_mst_trans != 1 or rm.midpoint_buffers(f)):  # fmt: skip
+            continue
+        found = rm.contention(spec, f)
+        if found:
+            by_prio = [p.port for p in sorted(found[1], key=lambda p: p.priority or 0)]
+            if rm.queued_master(spec, f, by_prio) is not None:
                 return True
     return False
 
@@ -425,6 +445,7 @@ SIM_CASES: dict[int, Callable[[Spec], bool]] = {
     202611900021: _fixed_priority_top_sends_one_write_at_a_time,
     202611280008: _rewidened_before_the_narrowest,
     202611290004: _burst_beat_split_then_rewidened,
+    202612130018: _lite_lock_while_nothing_offered,
     327: _reads_a_word_again,
 }
 
