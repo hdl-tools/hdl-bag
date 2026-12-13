@@ -59,6 +59,9 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
 
 ### Fixed
 
+- A fixed-priority AXI4 or AXI4-Lite shared bus no longer serves a lower-priority master
+  ahead of a higher one that was waiting. Its arbiter locked onto a request while the mux
+  was holding writes back, and offered nothing to the slave (with Max mst trans 1, say).
 - `bag_axi_dw` no longer gives a Verilator UNOPTFLAT on its request and response structs.
 - `bag_ahb2axi`, `bag_apb2axi`, `bag_ahb2apb` and `bag_apb2ahb` no longer give a Verilator
   UNUSEDSIGNAL when the side they drive has fewer address bits than the side they come from.

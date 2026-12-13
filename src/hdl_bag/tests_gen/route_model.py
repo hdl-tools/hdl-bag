@@ -547,8 +547,13 @@ def serialises_writes(spec: Spec, f: Any, port: str) -> bool:
     """Whether master PORT's adapter chain to fabric F converts data width on AXI4: PULP's
     axi_dw_upsizer and axi_dw_downsizer take a new AW only once the last write's W has left
     (W_IDLE), so between two of its writes the arbiter sees no request of PORT's (seed
-    202611900021). On AXI4-Lite, axi_lite_dw_converter passes AW on through a FIFO. Only the
-    width converters were checked; a small MaxTrans may gap writes too (review of #243)."""
+    202611900021). On AXI4-Lite, axi_lite_dw_converter passes AW on through a FIFO. An AXI4
+    fabric with Max mst trans 1 gaps them too: its guard's axi_demux_simple takes the next AW
+    only once the last B is back (1-bit ID counters, D80), so for that round trip the arbiter
+    sees only the low master (review of #262). An AXI4-Lite guard takes the next AW once the
+    last W has left, as the mux does, so both reach the arbiter in the same cycle."""
+    if f.protocol == "AXI4" and f.max_mst_trans == 1:
+        return True
     chain = sorted((a for a in spec.adapters if a.port == port and a.fabric == f.name),
                    key=lambda a: a.chain_index)  # fmt: skip
     protocol = next(m.protocol for m in spec.masters if m.name == port)

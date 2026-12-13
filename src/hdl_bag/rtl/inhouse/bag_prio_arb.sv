@@ -7,7 +7,9 @@
 // FixedPrio = 0: exactly rr_arb_tree with LockIn = 1 (round robin).
 // FixedPrio = 1: the lowest requesting index wins (rr_arb_tree with ExtPrio and rr_i = '0
 //   selects the left input whenever it requests).
-// ADR-0004, "Fixed priority arbiter keeps its lock".
+// ADR-0004, "Fixed priority arbiter keeps its lock": only while the winner is presented
+// downstream (present_i), so a mux that holds its AW back (W FIFO full) does not lock in
+// whichever master happened to be waiting then (seed 202612130018).
 //
 // Ports and the parameters the muxes set keep rr_arb_tree's names.
 
@@ -29,6 +31,7 @@ module bag_prio_arb #(
     input  DataType [NumIn-1:0] data_i,
     output logic                req_o,
     input  logic                gnt_i,
+    input  logic                present_i,  // the winner is offered downstream this cycle
     output DataType             data_o,
     output idx_t                idx_o
 );
@@ -52,6 +55,10 @@ module bag_prio_arb #(
         .data_o,
         .idx_o
     );
+
+    // Round robin keeps rr_arb_tree's own lock, as PULP has it.
+    logic unused_present;
+    assign unused_present = present_i;
   end else begin : gen_fixed
     logic             lock_q;
     idx_t             lock_idx_q;
@@ -73,8 +80,8 @@ module bag_prio_arb #(
       end else if (flush_i) begin
         lock_q <= 1'b0;
       end else begin
-        lock_q <= req_o && !gnt_i;
-        if (req_o && !gnt_i && !lock_q) lock_idx_q <= idx_o;
+        lock_q <= req_o && present_i && !gnt_i;
+        if (req_o && present_i && !gnt_i && !lock_q) lock_idx_q <= idx_o;
       end
     end
 

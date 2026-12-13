@@ -40,6 +40,6 @@ Applies to: `src/hdl_bag/rtl/inhouse/bag_prio_arb.sv` (`bag_prio_arb`, `FixedPri
 
 Context: With FixedPrio = 1 the lowest requesting index wins (rr_arb_tree with ExtPrio and rr_i = '0 selects the left input whenever it requests). rr_arb_tree forbids LockIn with ExtPrio.
 
-Decision: The lock is kept in bag_prio_arb: once a request is presented but not granted (req_o & !gnt_i), only that input may request until it is granted.
+Decision: The lock is kept in bag_prio_arb: once a request is presented downstream but not granted (req_o & present_i & !gnt_i), only that input may request until it is granted. present_i is the mux's own downstream valid for the channel, into its AW/AR spill register where that is enabled (scripts/derive_mux.py wires it).
 
-Rationale: The payload stays stable as AXI requires and as the muxes' W-routing FIFOs assume.
+Rationale: The payload stays stable as AXI requires and as the muxes' W-routing FIFOs assume. Only a presented payload needs that. When the mux holds an AW back (its W FIFO full), nothing is offered, and a lock then would bind whichever master was waiting: with Max mst trans 1, a high master's next AW appears a cycle later (its guard frees on the same W) and was served after the low one (seed 202612130018, D134).
