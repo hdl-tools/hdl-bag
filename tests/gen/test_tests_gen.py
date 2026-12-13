@@ -899,7 +899,7 @@ def test_a_master_behind_a_width_converter_sends_its_writes_one_at_a_time() -> N
     left, so the arbiter sees gaps in such a master's queue; the fixed-priority starvation
     check then starves with a master whose writes stay queued. On AXI4-Lite the width
     converter passes AW on through a FIFO (review of #243)."""
-    f = SimpleNamespace(name="f0")
+    f = SimpleNamespace(name="f0", max_mst_trans=4)
 
     def ad(port: str, kind: str, index: int, **params: str) -> SimpleNamespace:
         return SimpleNamespace(fabric="f0", port=port, type=kind, chain_index=index, params=params)
@@ -918,6 +918,21 @@ def test_a_master_behind_a_width_converter_sends_its_writes_one_at_a_time() -> N
     assert queued_master(spec, f, ["m1", "m0", "m2"]) == "m0"  # type: ignore[arg-type]
     assert queued_master(spec, f, ["m1", "m4", "m0"]) is None  # type: ignore[arg-type]
     assert "queued_master(SPEC, f, by_prio)" in ROUTE.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("max_trans", "serialised"), [(1, True), (2, False), (None, False)])
+def test_a_fabric_with_one_transaction_per_master_sends_its_writes_one_at_a_time(
+    max_trans: int | None, serialised: bool
+) -> None:
+    """Seed 202612130018: with Max mst trans 1 the fabric carries one write per B round trip,
+    and at one of those boundaries the low master rightly won (Max mst trans 4 passes the same
+    seed). The starvation check then has no master whose writes stay queued."""
+    f = SimpleNamespace(name="f0", max_mst_trans=max_trans)
+    masters = [SimpleNamespace(name="m1", protocol="AXI4-Lite"),
+               SimpleNamespace(name="m0", protocol="AXI4")]  # fmt: skip
+    spec = SimpleNamespace(masters=masters, adapters=[])
+    assert [serialises_writes(spec, f, m) for m in ("m1", "m0")] == [serialised] * 2  # type: ignore[arg-type]
+    assert (queued_master(spec, f, ["m1", "m0"]) is None) is serialised  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(

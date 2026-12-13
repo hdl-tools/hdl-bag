@@ -317,9 +317,10 @@ def _rewidened_before_the_narrowest(spec: Spec) -> bool:
 
 def _fixed_priority_top_sends_one_write_at_a_time(spec: Spec) -> bool:
     """A fixed-priority AXI fabric's contention test where every master but the last reaches it
-    through an AXI4 width converter, so the starvation check has no master whose writes stay
-    queued (queued_master, as the test body): PULP's converters take an AW only once the last
-    write's W has left, so the arbiter sees gaps in each queue."""
+    through an AXI4 width converter, or the fabric has Max mst trans 1, so the starvation check
+    has no master whose writes stay queued (queued_master, as the test body): PULP's converters
+    take an AW only once the last write's W has left, and a one-transaction guard only once its
+    B is back, so the arbiter sees gaps in each queue."""
     for f in spec.fabrics:
         if f.protocol not in ("AXI4", "AXI4-Lite") or f.arbitration != "fixed-priority":
             continue
