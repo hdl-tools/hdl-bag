@@ -443,7 +443,7 @@ path from the mux to the demux. Both serve every master.
 \item[round-robin] Masters that wait take turns.
 \item[fixed-priority] The master with the best \col{Priority} on \sheet{Topology} wins.
   0 is the highest priority. The choice is made when the fabric can take a request; a
-  request it has already offered to the slave keeps its grant until the slave takes it.
+  request it has already passed on keeps its grant until it is taken.
 \item[single-master] The fabric has one master port and needs no arbiter.
 \end{description}
 

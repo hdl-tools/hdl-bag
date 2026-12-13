@@ -30,5 +30,10 @@ def test_derivation_changes_only_what_it_documents() -> None:
         assert text.startswith("// SPDX-License-Identifier: SHL-0.51\n")
         assert "Copyright (c) " in text and "Solderpad Hardware" in text  # upstream notice kept
         assert text.count("bag_prio_arb #(") == 2 and "rr_arb_tree" not in text.split("\n", 9)[9]
+        # D134: each arbiter's lock waits for the mux's own downstream valid of its channel.
+        lite = path.stem == "bag_axil_mux"
+        presents = [ln.strip() for ln in text.splitlines() if ".present_i(" in ln]
+        assert presents == [".present_i( mst_aw_valid ),",
+                            f".present_i( {'mst_ar_valid' if lite else 'ar_valid'} ),"]  # fmt: skip
         assert "_intf" not in text.split("module ", 1)[1].split("(", 1)[0]
         assert f"endmodule : {path.stem}" in text
