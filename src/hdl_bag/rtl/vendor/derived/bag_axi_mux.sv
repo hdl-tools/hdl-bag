@@ -4,8 +4,9 @@
 // by scripts/derive_mux.py; do not edit by hand. Changes: module renamed bag_axi_mux;
 // parameter FixedPrio added; the AW and AR rr_arb_tree arbiters are replaced by
 // bag_prio_arb (rr_arb_tree with LockIn when FixedPrio = 0; the lowest index wins when
-// FixedPrio = 1); the axi_mux_intf wrapper is dropped. The upstream copyright and
-// licence notice follow unchanged.
+// FixedPrio = 1), whose lock waits for a request offered downstream (present_i); the
+// axi_mux_intf wrapper is dropped. The upstream copyright and licence notice follow
+// unchanged.
 // Copyright (c) 2019 ETH Zurich, University of Bologna
 //
 // Copyright and related rights are licensed under the Solderpad Hardware
@@ -284,6 +285,7 @@ module bag_axi_mux #(
       .gnt_o  ( slv_aw_readies  ),
       .data_i ( slv_aw_chans    ),
       .gnt_i  ( aw_ready        ),
+      .present_i( mst_aw_valid ),
       .req_o  ( aw_valid        ),
       .data_o ( mst_aw_chan     ),
       .idx_o  (                 )
@@ -429,6 +431,7 @@ module bag_axi_mux #(
       .gnt_o  ( slv_ar_readies  ),
       .data_i ( slv_ar_chans    ),
       .gnt_i  ( ar_ready        ),
+      .present_i( ar_valid ),
       .req_o  ( ar_valid        ),
       .data_o ( mst_ar_chan     ),
       .idx_o  (                 )

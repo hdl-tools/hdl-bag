@@ -13,6 +13,10 @@ The transformation is mechanical and is the only modification of the upstream fi
   and gains ``parameter bit FixedPrio``;
 * both ``rr_arb_tree`` arbiters (AW, AR) become ``bag_prio_arb`` with ``FixedPrio``
   instead of ``LockIn = 1``; bag_prio_arb is rr_arb_tree with LockIn when FixedPrio = 0;
+* each arbiter's ``present_i`` is the mux's own downstream valid for that channel (PRESENT),
+  so a fixed-priority lock is taken only on a request offered downstream (seed
+  202612130018: with the W FIFO full, the AW mux offers nothing, and a lock then would
+  serve the waiting low master ahead of a higher one that arrives a cycle later);
 * the ``*_intf`` interface wrapper module after the main module is dropped.
 
 The result is almost entirely upstream code, so it lives next to the vendored tree in
@@ -35,6 +39,12 @@ DERIVED_DIR = VENDOR / "derived"
 # upstream module -> derived module
 DERIVED = {"axi_mux": "bag_axi_mux", "axi_lite_mux": "bag_axil_mux"}
 
+# upstream module -> {channel: the valid the mux drives downstream from that arbiter}
+PRESENT = {
+    "axi_mux": {"aw": "mst_aw_valid", "ar": "ar_valid"},
+    "axi_lite_mux": {"aw": "mst_aw_valid", "ar": "mst_ar_valid"},
+}
+
 HEADER = """\
 // SPDX-License-Identifier: SHL-0.51
 // Derived by The hdl-bag Authors from pulp-platform/axi v{version} src/{module}.sv,
@@ -42,8 +52,9 @@ HEADER = """\
 // by scripts/derive_mux.py; do not edit by hand. Changes: module renamed {derived};
 // parameter FixedPrio added; the AW and AR rr_arb_tree arbiters are replaced by
 // bag_prio_arb (rr_arb_tree with LockIn when FixedPrio = 0; the lowest index wins when
-// FixedPrio = 1); the {module}_intf wrapper is dropped. The upstream copyright and
-// licence notice follow unchanged.
+// FixedPrio = 1), whose lock waits for a request offered downstream (present_i); the
+// {module}_intf wrapper is dropped. The upstream copyright and licence notice follow
+// unchanged.
 """
 
 
@@ -62,6 +73,10 @@ def derive(module: str, text: str, version: str, revision: str) -> str:
     assert arbiters == locks == 2, f"{module}: expected 2 locked arbiters, found {arbiters}"
     body = re.sub(r"\brr_arb_tree #\(", "bag_prio_arb #(", body)
     body = re.sub(r"\.LockIn(\s*)\(\s*1'b1\s*\)", r".FixedPrio\1( FixedPrio  )", body)
+    for ch, valid in PRESENT[module].items():
+        gnt = re.compile(rf"^(\s*)\.gnt_i(\s*)\(\s*{ch}_ready\s*\),\n", re.M)
+        assert len(gnt.findall(body)) == 1, f"{module}: {ch} arbiter gnt_i not found"
+        body = gnt.sub(rf"\g<0>\g<1>.present_i( {valid} ),\n", body)
     body = re.sub(r"^endmodule[ \t]*$", f"endmodule : {derived}", body, flags=re.M)
     hdr = HEADER.format(version=version, revision=revision, module=module, derived=derived)
     return hdr + body
