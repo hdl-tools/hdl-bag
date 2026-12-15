@@ -13,8 +13,8 @@ The pipeline in `src/hdl_bag/`:
 
 `reader/` (workbook to raw spec) → `checks/` (`bag check`, rule IDs in `checks/core.py`) → `ir/`
 (resolve, YAML IR, `to_workbook`) → `gen/` (netlist, package, wrappers, collateral) → `flows/`
-(lint, compile, sim and formal backends) → `tests_gen/` (generated cocotb tests, reference model,
-bus models, coverage) and `formal_gen/` (generated SymbiYosys jobs).
+(lint, compile, sim and formal backends) → `tests_gen/` (generated cocotb tests, bus models,
+coverage) and `formal_gen/` (generated SymbiYosys jobs), both over `refmodel/` (the reference model).
 
 | Path | Holds |
 | --- | --- |

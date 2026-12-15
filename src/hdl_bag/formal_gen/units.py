@@ -25,7 +25,7 @@ harness port), an environment and the properties:
   Topology priority value is accepted first;
 - a bridge's window and offset (D69 part 3): with single-beat accesses one at a time
   upstream, every downstream request lies in the beat of the upstream address translated
-  by the fabrics' windows (route_model.window), and none appears without one.
+  by the fabrics' windows (refmodel.window), and none appears without one.
 """
 
 from collections.abc import Sequence
