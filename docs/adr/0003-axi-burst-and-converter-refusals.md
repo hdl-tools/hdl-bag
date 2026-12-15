@@ -6,7 +6,7 @@ Which AXI4 bursts and exclusive accesses the converters refuse or merge, and how
 
 ## Plain traffic HPROT that no converter refuses
 
-Applies to: `src/hdl_bag/tests_gen/route_model.py` (`TRAFFIC_HPROT`) and `src/hdl_bag/tests_gen/route_tests.py` (the arbitration test's plain AHB-Lite traffic)
+Applies to: `src/hdl_bag/refmodel/routing.py` (`TRAFFIC_HPROT`) and `src/hdl_bag/tests_gen/route_tests.py` (the arbitration test's plain AHB-Lite traffic)
 
 Context: The AHB-Lite masters' plain traffic needs an HPROT that a converter on the way does not refuse.
 

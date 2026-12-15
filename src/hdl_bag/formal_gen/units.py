@@ -25,7 +25,7 @@ harness port), an environment and the properties:
   Topology priority value is accepted first;
 - a bridge's window and offset (D69 part 3): with single-beat accesses one at a time
   upstream, every downstream request lies in the beat of the upstream address translated
-  by the fabrics' windows (route_model.window), and none appears without one.
+  by the fabrics' windows (refmodel.window), and none appears without one.
 """
 
 from collections.abc import Sequence
@@ -47,7 +47,7 @@ from hdl_bag.gen.wrapper import InstanceContext, Scope, render_instance_ctx, res
 from hdl_bag.ir.model import Fabric, Spec
 from hdl_bag.naming import flat_signal_name, formal_name
 from hdl_bag.protocols import PROTO_TOKEN, TIE_WRITE_STROBE, Protocol, towards_slave
-from hdl_bag.tests_gen.route_model import decide, fallback, window
+from hdl_bag.refmodel import decide, fallback, window
 
 if TYPE_CHECKING:
     from hdl_bag.formal_gen import Checker

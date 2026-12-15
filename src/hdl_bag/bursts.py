@@ -14,10 +14,13 @@ bag_axi2axil, bag_axi2apb) is a deliberate move to single-beat register buses, w
 rare, so it does not warn; it still refuses.
 """
 
-from collections.abc import Sequence
-from typing import Final
+from __future__ import annotations
 
-from hdl_bag.ir.model import Spec
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:  # importing hdl_bag.ir imports the checks, which import this (D135)
+    from hdl_bag.ir.model import Spec
 
 FIXED: Final = 0
 INCR: Final = 1

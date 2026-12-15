@@ -37,6 +37,7 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
 
 ### Changed
 
+- `bag check` resolves the spec once for its spec checks, instead of once per check.
 - `ACC-UNREACHABLE-SLAVE` also warns when no access of any master gets into a slave for
   another reason: a write-only region that every master may only read, a slave behind a
   bridge that no master may use, a secure-only region whose masters all have PROT tied, or a

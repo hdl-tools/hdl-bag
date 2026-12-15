@@ -7,7 +7,7 @@ from pathlib import Path
 from hdl_bag.bursts import WRAP, refusing_converter, wrap_refusals
 from hdl_bag.ir import Spec, load
 from hdl_bag.ir.model import AccessRule, Adapter
-from hdl_bag.tests_gen.route_model import route
+from hdl_bag.refmodel import route
 
 XBAR_RULES = Path(__file__).parent / "configs" / "p3" / "axi_xbar_rules.ir.yaml"
 

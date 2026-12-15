@@ -3,7 +3,7 @@
 """Decode properties (Phase 5 PR 3, D69): the address decode of every in-house fabric
 against a reference written from the IR.
 
-The reference is the route model's per-fabric decision (``tests_gen.route_model``: aliases,
+The reference is the route model's per-fabric decision (``hdl_bag.refmodel``: aliases,
 the Memory_Map region, RO/WO, secure-only, Access_Rules, the miss policy and D32, and the
 fabric's address window), evaluated here for each master, region, read or write and secure
 bit, and written out as two SystemVerilog functions per fabric with explicit address range
@@ -31,8 +31,8 @@ from hdl_bag.gen.render import camel, lit
 from hdl_bag.ir.model import Fabric, Spec
 from hdl_bag.naming import formal_name
 from hdl_bag.protocols import Protocol
+from hdl_bag.refmodel import denied, fallback, window
 from hdl_bag.templates import builtin_registry
-from hdl_bag.tests_gen.route_model import denied, fallback, window
 
 DECODER = "rtl/inhouse/bag_addr_decode.sv"
 # ADR-0001, "Guard error response for misses and default-slave denials".

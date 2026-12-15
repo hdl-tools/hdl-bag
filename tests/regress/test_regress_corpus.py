@@ -22,12 +22,13 @@ from typing import Any
 
 import pytest
 
-from hdl_bag import formal_gen, ir
+from hdl_bag import formal_gen, ir, refmodel
 from hdl_bag.flows import run_sby, run_tests
 from hdl_bag.flows.sim import cocotb_tests
 from hdl_bag.gen import generate
 from hdl_bag.ir import Spec
 from hdl_bag.ir.to_workbook import to_spec_data
+from hdl_bag.refmodel.routing import _option
 from hdl_bag.regress.run import formal_tasks
 from hdl_bag.shrink.evaluate import build, lint_step
 from hdl_bag.tests_gen import TESTS, applicable_tests
@@ -234,11 +235,11 @@ def test_a_shrunk_seed_passes_the_step_it_failed(tmp_path: Path, seed: int) -> N
 # it pass without checking anything. Each predicate states that condition with the route model.
 
 
-def _accesses(spec: Spec, write: bool) -> Iterator[tuple[Any, int, rm.Outcome]]:
+def _accesses(spec: Spec, write: bool) -> Iterator[tuple[Any, int, refmodel.Outcome]]:
     for m in spec.masters:
-        for a in rm.probes(spec):
+        for a in refmodel.probes(spec):
             if a < 1 << m.addr_width:
-                yield m, a, rm.route(spec, m.name, a, write, False, {})
+                yield m, a, refmodel.route(spec, m.name, a, write, False, {})
 
 
 def _bus(spec: Spec, bridge: str) -> Any:
@@ -251,8 +252,8 @@ def _lite_drops_cache(spec: Spec) -> bool:
     AxCACHE, so the slave sees 0b11."""
     return any(
         e.slave in {s.name for s in spec.slaves if s.protocol == "AXI4"}
-        and rm.cache_after_tie(spec, m.name, 0b11) == 0
-        and rm.attributes(spec, m, 0, False, e.bridges, at_slave=True)[3] == 0b11
+        and refmodel.cache_after_tie(spec, m.name, 0b11) == 0
+        and refmodel.attributes(spec, m, 0, False, e.bridges, at_slave=True)[3] == 0b11
         for m, _, e in _accesses(spec, True)
     )
 
@@ -277,7 +278,7 @@ def _default_only_by_miss(spec: Spec) -> bool:
     """#200: a default slave no master reaches at its own regions, but some access reaches."""
     for s in {d.default_slave for f in spec.fabrics for d in f.decode if d.default_slave}:
         own = [r.base for r in spec.memory_map if r.slave == s]
-        if own and not any(rm.route(spec, m.name, b, True, False, {}).slave == s
+        if own and not any(refmodel.route(spec, m.name, b, True, False, {}).slave == s
                    for m in spec.masters for b in own if b < 1 << m.addr_width) and any(
             e.slave == s for _, _, e in _accesses(spec, True)
         ):  # fmt: skip
@@ -305,9 +306,9 @@ def _burst_beat_split_then_rewidened(spec: Spec) -> bool:
     """#258: a burst beat wider than a word whose route repeats a read more often than a
     one-word read's route says (Outcome.reads of the whole beat)."""
     return any(rm.burst_read_repeats(spec, m, a, z) > rm.reads_per_word(
-                   spec, m, rm.route(spec, m.name, a, False, False, {}), covered=1 << z)
+                   spec, m, refmodel.route(spec, m.name, a, False, False, {}), covered=1 << z)
                for m in spec.masters if m.protocol == "AXI4"
-               for a in rm.probes(spec) if a < 1 << m.addr_width
+               for a in refmodel.probes(spec) if a < 1 << m.addr_width
                for z in range(3, (m.data_width // 8).bit_length()))  # fmt: skip
 
 
@@ -378,8 +379,7 @@ def _tied_pstrb_before_narrow_apb(spec: Spec) -> bool:
                 found
                 and 8 < s.data_width < 32
                 and any(
-                    rm._option(spec, b, "pstrb") in ("tie-0", "tie-default")
-                    for b in found[1].bridges
+                    _option(spec, b, "pstrb") in ("tie-0", "tie-default") for b in found[1].bridges
                 )
             ):
                 return True
@@ -391,7 +391,7 @@ def _refused_miss(spec: Spec) -> bool:
     for k, m in enumerate(spec.masters):
         _, miss = rm.burst_path(spec, m, k) if m.protocol == "AXI4" else ([], None)
         if miss is not None and rm.refused_access(
-            spec, m, rm.route(spec, m.name, miss, False, False, {}), 0, False, miss, 4, 8
+            spec, m, refmodel.route(spec, m.name, miss, False, False, {}), 0, False, miss, 4, 8
         ):
             return True
     return False

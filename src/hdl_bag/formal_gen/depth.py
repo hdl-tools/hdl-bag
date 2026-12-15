@@ -31,6 +31,7 @@ from collections import deque
 
 from hdl_bag.gen.netlist import Bus, Instance, Netlist
 from hdl_bag.ir.model import Spec
+from hdl_bag.refmodel import reaching
 
 PROTOCOL_DEPTH = 16
 PATH_EDGES = 8
@@ -38,37 +39,6 @@ PATH_EDGES_PER_HOP = 4
 PATH_EDGES_PER_HALVING = 2
 CDC_STEPS = 8
 COVER_MARGIN = (3, 2)  # ADR-0008, "Bounded depth for the protocol checkers".
-
-
-def reaching(spec: Spec) -> dict[tuple[str, str], set[str]]:
-    """The (master, slave) pairs where some access of the master reaches the slave, each with
-    the kinds of access ("read", "write") that do."""
-    from hdl_bag.tests_gen.route_model import pin_sets, probes, route
-
-    out: dict[tuple[str, str], set[str]] = {}
-    addrs = probes(spec)
-    for m in spec.masters:
-        for addr in (a for a in addrs if a < 1 << m.addr_width):
-            for write in (False, True):
-                for nonsec in (False, True):
-                    for pins in pin_sets(spec):
-                        slave = route(spec, m.name, addr, write, nonsec, pins).slave
-                        if slave is not None:
-                            out.setdefault((m.name, slave), set()).add("write" if write else "read")
-    return out
-
-
-def unreachable_slaves(spec: Spec) -> list[str]:
-    """The slaves no access of any master reaches (D105): Access_Rules, region access and the
-    bridges on the way together let nothing in. bag check warns about each (ACC-UNREACHABLE-SLAVE)
-    and the generated tests leave them out."""
-    reached = {s for _, s in reachable(spec)}
-    return sorted(s.name for s in spec.slaves if s.name not in reached)
-
-
-def reachable(spec: Spec) -> set[tuple[str, str]]:
-    """The (master, slave) pairs where some access of the master reaches the slave."""
-    return set(reaching(spec))
 
 
 def _buses(inst: Instance) -> list[Bus]:

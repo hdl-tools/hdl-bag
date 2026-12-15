@@ -8,8 +8,8 @@ import pytest
 
 from hdl_bag.bursts import FIXED, INCR, WRAP
 from hdl_bag.ir import load
+from hdl_bag.refmodel import Outcome, probes, route
 from hdl_bag.tests_gen.route_model import (
-    Outcome,
     burst_addresses,
     burst_bytes,
     burst_refused,
@@ -18,8 +18,6 @@ from hdl_bag.tests_gen.route_model import (
     check_read,
     check_split_write_error,
     check_write,
-    probes,
-    route,
 )
 
 TESTS = Path(__file__).parents[1]

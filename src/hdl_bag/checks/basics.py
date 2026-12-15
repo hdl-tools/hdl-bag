@@ -11,7 +11,7 @@ from hdl_bag.reader.values import is_identifier
 from hdl_bag.template import SCHEMA_VERSION
 
 if TYPE_CHECKING:
-    from hdl_bag.checks import CheckResult
+    from hdl_bag.ir.model import Spec
 
 LINT_TOOLS: Final = ("slang", "verilator", "verible")
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -252,7 +252,7 @@ def check_domain_ref(ctx: Context, cell: Cell) -> str | None:
     return domain
 
 
-def check_cdc_resets(ctx: Context, result: "CheckResult") -> None:
+def check_cdc_resets(ctx: Context, spec: "Spec") -> None:
     """Both sides of every clock-domain crossing (a cdc adapter, or a bridge whose fabrics
     are in different domains) need async assertion and sync deassertion: the crossing's
     gray-coded FIFOs (PULP axi_cdc) or 4-phase handshake (in-house bridges) hold pointers
@@ -260,9 +260,7 @@ def check_cdc_resets(ctx: Context, result: "CheckResult") -> None:
     That the two resets assert together (one source, no warm reset of one side) cannot be
     seen in the workbook; it is the integrator's contract (docs).
     """
-    from hdl_bag.ir.resolve import resolve
 
-    spec = resolve(result)
     fabrics = {f.name: f for f in spec.fabrics}
     crossings: list[tuple[str, str, str]] = []  # (name, domain, domain)
     for a in spec.adapters:
