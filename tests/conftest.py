@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent / "checks"))  # the broken-workbook
 sys.path.insert(0, str(Path(__file__).parent / "examples"))  # the example workbooks' builder
 sys.path.insert(0, str(Path(__file__).parent / "golden"))  # the golden workbook's check columns
 sys.path.insert(0, str(Path(__file__).parent / "gen"))  # the hierarchy oracle
+sys.path.insert(0, str(Path(__file__).parent / "refmodel"))  # the APB3 hop config
 sys.path.insert(0, str(Path(__file__).parent))
 
 
