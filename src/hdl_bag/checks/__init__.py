@@ -54,13 +54,16 @@ def run_checks(raw: RawSpec, base_dir: Path, registry: Registry | None = None) -
         wrapper.check_module_prefix(ctx)
     # Checks on the resolved spec: they need every row-level check to pass first.
     if not any(f.severity == Severity.ERROR for f in ctx.findings):
-        clean = CheckResult(ctx, tuple(ctx.findings))  # both resolve this error-free state
-        wrapper.check_boundary_names(ctx, clean)
-        basics.check_cdc_resets(ctx, clean)
-        ports.check_wrap_refusals(ctx, clean)
-        ports.check_split_refusals(ctx, clean)
-        ports.check_pstrb_ties(ctx, clean)
-        memory.check_unreachable_slaves(ctx, clean)
+        from hdl_bag.ir.resolve import resolve  # it imports the checks
+
+        # Resolved once, from the error-free state; every spec check reads this Spec (D135).
+        spec = resolve(CheckResult(ctx, tuple(ctx.findings)))
+        wrapper.check_boundary_names(ctx, spec)
+        basics.check_cdc_resets(ctx, spec)
+        ports.check_wrap_refusals(ctx, spec)
+        ports.check_split_refusals(ctx, spec)
+        ports.check_pstrb_ties(ctx, spec)
+        memory.check_unreachable_slaves(ctx, spec)
     unknown = {f.rule for f in ctx.findings} - RULES.keys()
     assert not unknown, f"unregistered rule IDs: {unknown}"
     findings = tuple(sorted(set(ctx.findings), key=Finding.sort_key))

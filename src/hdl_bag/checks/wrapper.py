@@ -27,7 +27,7 @@ from hdl_bag.reader.model import Row
 from hdl_bag.reader.values import parse_connection
 
 if TYPE_CHECKING:
-    from hdl_bag.checks import CheckResult
+    from hdl_bag.ir.model import Spec
 
 
 def check_hierarchy(ctx: Context) -> None:
@@ -219,7 +219,7 @@ def check_wrapper_ports(ctx: Context) -> None:
                 )
 
 
-def check_boundary_names(ctx: Context, result: "CheckResult") -> None:
+def check_boundary_names(ctx: Context, spec: "Spec") -> None:
     """Checks on the generator's routing plan (pure; no RTL is generated), reported by
     `bag check` before anything is written: boundary port names unique per sub-wrapper,
     instance names unique per wrapper, sub-wrapper names not taken by a generated design
@@ -227,9 +227,8 @@ def check_boundary_names(ctx: Context, result: "CheckResult") -> None:
     """
     from hdl_bag.gen.hierarchy import plan, problems
     from hdl_bag.gen.netlist import build_netlist
-    from hdl_bag.ir.resolve import resolve
 
-    netlist = build_netlist(resolve(result))
+    netlist = build_netlist(spec)
     rows = {ctx.text(r["Sub-wrapper"]): r for r in ctx.raw.sub_wrappers}
     for prob in problems(netlist, plan(netlist)):
         if prob.setting is None:

@@ -9,9 +9,10 @@ from hdl_bag.checks.basics import extra_inputs
 from hdl_bag.checks.context import Context
 from hdl_bag.protocols import AXI_FAMILY, DATA_WIDTHS, MISS_RESPONSES, OPTIONAL_SIGNALS
 from hdl_bag.reader.model import Row
+from hdl_bag.refmodel import unreachable_slaves
 
 if TYPE_CHECKING:
-    from hdl_bag.checks import CheckResult
+    from hdl_bag.ir.model import Spec
 
 
 @dataclass(frozen=True)
@@ -304,17 +305,14 @@ def check_access_rules(ctx: Context) -> None:
             )
 
 
-def check_unreachable_slaves(ctx: Context, result: "CheckResult") -> None:
+def check_unreachable_slaves(ctx: Context, spec: "Spec") -> None:
     """A slave no master can reach once Access_Rules, region access (RO, WO) and the bridges on
     the way are combined (D105), beyond the fabric-level case check_access_rules reports."""
-    from hdl_bag.ir.resolve import resolve
-    from hdl_bag.refmodel import unreachable_slaves
 
     # Already told: the fabric-level case, and a slave with no region (MM-PATH-NO-REGION).
     told = {f.message.rsplit(" can reach ", 1)[-1].split(" (")[0] for f in ctx.findings
             if f.rule == "ACC-UNREACHABLE-SLAVE"}  # fmt: skip
     rows = {link.end: link.row for link in ctx.links if link.side == "slave"}
-    spec = resolve(result)
     mapped = {r.slave for r in spec.memory_map}
     for slave in unreachable_slaves(spec):
         if slave not in told and slave in mapped:
