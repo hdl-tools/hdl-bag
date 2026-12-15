@@ -31,7 +31,7 @@ from hdl_bag.gen import generate
 from hdl_bag.gen.netlist import build_netlist
 from hdl_bag.gen.render import camel
 from hdl_bag.ir import Spec, load
-from hdl_bag.tests_gen.route_model import window
+from hdl_bag.refmodel import window
 
 RTL = Path(hdl_bag.__file__).parent / "rtl" / "inhouse"
 # Which job catches what: the decode job every table bug but the priorities; the route job

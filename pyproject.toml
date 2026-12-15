@@ -109,3 +109,4 @@ also_copy = ["tests/", "src/hdl_bag/", "README.md", "pyproject.toml"]
 "src/hdl_bag/regress/dsl.py" = ["E501"]
 "tests/gen/cocotb_*.py" = ["E501"]
 "src/hdl_bag/tests_gen/*.py" = ["E501"]
+"src/hdl_bag/refmodel/*.py" = ["E501"]  # moved from tests_gen (D135)

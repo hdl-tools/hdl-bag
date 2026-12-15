@@ -327,7 +327,7 @@ def check_split_refusals(ctx: Context, result: "CheckResult") -> None:
     between: PULP axi_to_axi_lite answers such non-modifiable accesses with SLVERR (D104). One
     warning per master and tied port, on the master's row."""
     from hdl_bag.ir.resolve import resolve
-    from hdl_bag.tests_gen.route_model import cache_tie_refusals
+    from hdl_bag.refmodel import cache_tie_refusals
 
     for (master, ports), targets in cache_tie_refusals(resolve(result)).items():
         ctx.report("AXI-SPLIT-REFUSED", ctx.defs[master],
@@ -348,7 +348,7 @@ def check_pstrb_ties(ctx: Context, result: "CheckResult") -> None:
     202611260035), and an APB3 bus wider than a byte behind such a bag_axi2ahb (D133, seed
     202612080049). The buses are fabrics: a bridge's ports take its fabrics' widths."""
     from hdl_bag.ir.resolve import resolve
-    from hdl_bag.tests_gen.route_model import probes, route
+    from hdl_bag.refmodel import probes, route
 
     spec = resolve(result)
     fabrics = {f.name: f for f in spec.fabrics}

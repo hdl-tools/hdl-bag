@@ -139,7 +139,7 @@ class Watch:
 def _active(spec: Spec) -> dict[str, set[str]]:
     """Per slave, the accesses some master can bring to it ("read", "write"): the route
     model over its probe addresses, both security states and every alias pin setting."""
-    from hdl_bag.formal_gen.depth import reaching
+    from hdl_bag.refmodel import reaching
 
     out: dict[str, set[str]] = {s.name: set() for s in spec.slaves}
     for (_, slave), kinds in reaching(spec).items():
@@ -471,7 +471,7 @@ def _may_wait(spec: Spec) -> set[str]:
     """The masters some access of which reaches a slave or enters a bridge, either of which can
     hold PREADY low; a bridge's APB side does while it works, even for an access refused further
     on (bag_hs_apb_slv; review of #217)."""
-    from hdl_bag.tests_gen.route_model import pin_sets, probes, route
+    from hdl_bag.refmodel import pin_sets, probes, route
 
     out = set()
     for m in spec.masters:
@@ -1040,7 +1040,8 @@ def _idle(spec: Spec, netlist: Netlist, port: "_Ports", split: set[str]) -> list
     D92 (owner, 2026-11-14): for a port in SPLIT (covers both ways), a write variant and a read
     variant on top: the masters the direction needs make only that kind of access, and the
     ones the task kept for the other direction go idle as well."""
-    from hdl_bag.formal_gen.depth import active_masters, direction_masters, reaching
+    from hdl_bag.formal_gen.depth import active_masters, direction_masters
+    from hdl_bag.refmodel import reaching
 
     pairs = reaching(spec)
     masters = [b for b in netlist.ports if b.external and not b.is_slave]

@@ -307,8 +307,8 @@ def check_access_rules(ctx: Context) -> None:
 def check_unreachable_slaves(ctx: Context, result: "CheckResult") -> None:
     """A slave no master can reach once Access_Rules, region access (RO, WO) and the bridges on
     the way are combined (D105), beyond the fabric-level case check_access_rules reports."""
-    from hdl_bag.formal_gen.depth import unreachable_slaves
     from hdl_bag.ir.resolve import resolve
+    from hdl_bag.refmodel import unreachable_slaves
 
     # Already told: the fabric-level case, and a slave with no region (MM-PATH-NO-REGION).
     told = {f.message.rsplit(" can reach ", 1)[-1].split(" (")[0] for f in ctx.findings

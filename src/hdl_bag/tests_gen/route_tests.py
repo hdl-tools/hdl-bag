@@ -33,10 +33,20 @@ from cocotbext.axi import AxiBurstType, AxiLockType
 
 from hdl_bag import __version__
 from hdl_bag.bursts import FIXED, INCR
-from hdl_bag.formal_gen.depth import reachable
 from hdl_bag.ir import Spec, load
 from hdl_bag.naming import flat_signal_name
 from hdl_bag.protocols import OPTIONAL_SIGNAL_NAMES, PROTO_TOKEN, Protocol, port_signals
+from hdl_bag.refmodel import (
+    TRAFFIC_HPROT,
+    attributes,
+    error_words,
+    pin_sets,
+    probes,
+    prot_tied,
+    pslverr_tied,
+    reachable,
+    route,
+)
 from hdl_bag.tests_gen import coverage
 from hdl_bag.tests_gen.bfm import (
     AHB_M,
@@ -51,9 +61,7 @@ from hdl_bag.tests_gen.bfm import (
 )
 from hdl_bag.tests_gen.bfm_axi import ROUNDS, AxiPortMaster, AxiPortSlave, bus
 from hdl_bag.tests_gen.route_model import (
-    TRAFFIC_HPROT,
     access_bytes,
-    attributes,
     blocking_path,
     burst_addresses,
     burst_bytes,
@@ -69,7 +77,6 @@ from hdl_bag.tests_gen.route_model import (
     contention,
     crossbar_path,
     crossing_masters,
-    error_words,
     exokay_paths,
     forced_resp_paths,
     midpoint_buffers,
@@ -77,19 +84,14 @@ from hdl_bag.tests_gen.route_model import (
     midpoint_reads,
     narrow_apb_path,
     on_fabric_clock,
-    pin_sets,
     plain_word,
     private_plans,
-    probes,
-    prot_tied,
-    pslverr_tied,
     pstrb_path,
     queued_master,
     reads_per_word,
     refused_access,
     region_edges,
     rewrites_words,
-    route,
     saw_access,
     serves_by_priority,
     split_error_word,

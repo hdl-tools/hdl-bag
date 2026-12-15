@@ -20,25 +20,20 @@ from hdl_bag.cli import main
 from hdl_bag.flows import Report, run_tests, simulate
 from hdl_bag.gen import generate, load_outputs, sources
 from hdl_bag.ir import Spec, load, resolve
+from hdl_bag.refmodel import TRAFFIC_HPROT, Outcome, attributes, cache_after_tie, error_words, route
+from hdl_bag.refmodel.routing import _axi4_downsizer_in_front, _splitters
 from hdl_bag.regress.dsl import AHB_MASTER_NA, AHB_SLAVE_NA
 from hdl_bag.tests_gen import SHIM_TEST, TESTS, applicable_tests, ready_shim_module
 from hdl_bag.tests_gen.bfm_axi import AxiPortMaster
 from hdl_bag.tests_gen.route_model import (
-    TRAFFIC_HPROT,
-    Outcome,
-    _axi4_downsizer_in_front,
-    _splitters,
     access_bytes,
-    attributes,
     blocking_path,
     burst_path,
     burst_read_repeats,
     burst_shapes,
     byte_write_lands,
-    cache_after_tie,
     check_read,
     check_write,
-    error_words,
     midpoint_buffers,
     midpoint_path,
     midpoint_reads,
@@ -49,7 +44,6 @@ from hdl_bag.tests_gen.route_model import (
     reads_per_word,
     refused_access,
     rewrites_words,
-    route,
     saw_access,
     serialises_writes,
     serves_by_priority,
@@ -1031,7 +1025,7 @@ def test_a_downsizer_on_a_bridges_far_end_trims_before_the_bus_counts_as_split(
     far end narrows on AXI4 (forced here, as no workbook builds one today). That downsizer starts
     at the address, so the word below it, the region's error word, is not read; the bus behind
     is narrower than the untrimmed beat, but it must not count as having split it yet."""
-    import hdl_bag.tests_gen.route_model as model
+    import hdl_bag.refmodel.routing as model
 
     spec, findings = resolve_cfg(_behind_lite64("ahb32"), tmp_path)
     assert findings == [] and spec is not None
@@ -1543,7 +1537,7 @@ def test_an_axi4_master_on_an_axi4_lite_fabric_loses_its_tied_cache(tmp_path: Pa
     """Seed 202611260015: an AXI4 master with CACHE tied to 0 enters an AXI4-Lite crossbar
     through its pc; AXI4-Lite has no AxCACHE, so the pc in front of an AXI4 slave drives the tie
     default, 0b0011, whatever the master tied."""
-    from hdl_bag.tests_gen.route_model import attributes
+    from hdl_bag.refmodel import attributes
 
     c = Cfg("litecache", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")
@@ -1563,7 +1557,7 @@ def test_an_axi4_master_on_an_axi4_lite_fabric_loses_its_tied_cache(tmp_path: Pa
 def test_a_bridge_off_an_axi4_lite_fabric_takes_the_default_cache(tmp_path: Path) -> None:
     """Review of #222: bag_axi2ahb on an AXI4-Lite fabric has no AxCACHE to read, so it
     takes 0b0011 and HPROT[3:2] is 0b11 at the AHB-Lite slave, whatever the master tied."""
-    from hdl_bag.tests_gen.route_model import attributes
+    from hdl_bag.refmodel import attributes
 
     c = Cfg("litecache2", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")
@@ -1587,7 +1581,7 @@ def test_a_split_read_whose_second_transfer_misses_is_an_error(tmp_path: Path) -
     full-width beat, split onto a 32-bit fabric into two transfers, each decoded on its own
     address. The second falls past a 4-byte region and misses, so the master gets an error;
     the model expected OKAY. (Here onto APB4 behind bag_axi2apb, as in the seed.)"""
-    from hdl_bag.tests_gen.route_model import route
+    from hdl_bag.refmodel import route
 
     c = Cfg("splitmiss", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")
@@ -1653,7 +1647,7 @@ def test_a_split_access_is_an_error_only_where_a_transfer_really_misses(
     """Review of #226: only a fabric that decodes each transfer (AHB-Lite, APB, AXI4-Lite)
     can miss one; a transfer another slave takes is not a miss; a tied PSLVERR on the way
     hides it."""
-    from hdl_bag.tests_gen.route_model import route
+    from hdl_bag.refmodel import route
 
     read = route(_split_shapes(tmp_path, shape), "m0", 0x4000_0000, False, False, {})
     want = {"axi4": (None, False), "next": (None, False), "masked": ("PSLVERR", False)}[shape]
@@ -1721,7 +1715,8 @@ def test_two_masters_never_plan_the_same_slave_word(tmp_path: Path) -> None:
     """Seed 202611270046: each master's private words are offset by 0x100 per master index in
     the lowest region it can use. For m1 that was a bridge window, and its offset landed in the
     slave region behind it that m0 had taken: they overwrote each other's words."""
-    from hdl_bag.tests_gen.route_model import private_plans, route
+    from hdl_bag.refmodel import route
+    from hdl_bag.tests_gen.route_model import private_plans
 
     c = Cfg("twoplans", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")

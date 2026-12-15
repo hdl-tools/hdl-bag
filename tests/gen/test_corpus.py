@@ -262,7 +262,7 @@ def test_probes_exercise_every_protection_rule(config: str) -> None:
     """Each Access_Rule (of a master port) and each RO / WO / secure-only region is hit by a
     route-simulation probe that the reference model denies, so no configured protection
     passes silently because no probe reaches it."""
-    from hdl_bag.tests_gen.route_model import probes, route
+    from hdl_bag.refmodel import probes, route
 
     configs, name = _split(config)
     spec = load(configs / f"{name}.ir.yaml")

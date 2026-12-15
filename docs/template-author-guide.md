@@ -287,7 +287,7 @@ checked something, so a test that matches nothing cannot pass silently. Checks m
 test code: shared logic goes in the package (`bursts.py` is the example, shared by `bag check`
 and the tests).
 
-The tests drive a design through its top against `tests_gen/route_model.py`, the reference model
+The tests drive a design through its top against `hdl_bag/refmodel/`, the reference model
 of what each master should reach and what each response should be. A new template is therefore
 tested without new tests if the model already describes its behaviour; a block whose behaviour
 the model does not describe needs the model, and a `TESTS` entry, extended. This is also why an

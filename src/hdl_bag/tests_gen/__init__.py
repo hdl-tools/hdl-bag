@@ -18,6 +18,7 @@ from hdl_bag.gen.render import header
 from hdl_bag.ir.model import Spec
 from hdl_bag.naming import flat_signal_name
 from hdl_bag.protocols import PROTO_TOKEN, Protocol
+from hdl_bag.refmodel import route
 from hdl_bag.tests_gen.route_model import (
     blocking_path,
     burst_path,
@@ -33,7 +34,6 @@ from hdl_bag.tests_gen.route_model import (
     private_plans,
     pstrb_path,
     region_edges,
-    route,
     split_error_word,
     stores_single_bytes,
 )

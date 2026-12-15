@@ -56,7 +56,7 @@ Rationale: D27.
 
 ## APB3 traffic is non-secure from the bus on
 
-Applies to: `src/hdl_bag/tests_gen/route_model.py` (the bridge hop in the route model)
+Applies to: `src/hdl_bag/refmodel/routing.py` (the bridge hop in the route model)
 
 Context: An APB3 bus has no PPROT.
 

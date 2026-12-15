@@ -31,8 +31,8 @@ from hdl_bag.gen.render import camel, lit
 from hdl_bag.ir.model import Fabric, Spec
 from hdl_bag.naming import formal_name
 from hdl_bag.protocols import Protocol
+from hdl_bag.refmodel import denied, fallback, window
 from hdl_bag.templates import builtin_registry
-from hdl_bag.tests_gen.route_model import denied, fallback, window
 
 DECODER = "rtl/inhouse/bag_addr_decode.sv"
 # ADR-0001, "Guard error response for misses and default-slave denials".

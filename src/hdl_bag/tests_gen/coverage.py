@@ -28,15 +28,8 @@ from typing import Any
 
 from hdl_bag.bursts import FIXED, INCR, WRAP
 from hdl_bag.ir.model import Spec
-from hdl_bag.tests_gen.route_model import (
-    Outcome,
-    burst_refused,
-    burst_shapes,
-    pin_sets,
-    probes,
-    prot_tied,
-    route,
-)
+from hdl_bag.refmodel import Outcome, pin_sets, probes, prot_tied, route
+from hdl_bag.tests_gen.route_model import burst_refused, burst_shapes
 
 Bin = tuple[str, ...]
 KINDS = ("path", "response", "secure", "burst")

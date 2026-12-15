@@ -47,7 +47,7 @@ from hdl_bag.gen.wrapper import InstanceContext, Scope, render_instance_ctx, res
 from hdl_bag.ir.model import Fabric, Spec
 from hdl_bag.naming import flat_signal_name, formal_name
 from hdl_bag.protocols import PROTO_TOKEN, TIE_WRITE_STROBE, Protocol, towards_slave
-from hdl_bag.tests_gen.route_model import decide, fallback, window
+from hdl_bag.refmodel import decide, fallback, window
 
 if TYPE_CHECKING:
     from hdl_bag.formal_gen import Checker
