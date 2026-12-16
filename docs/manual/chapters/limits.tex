@@ -56,6 +56,15 @@ keep to it yourself.
   \ruleid{FAB-GUARD-ID-WIDTH} warns above 8 bits. Each crossbar level adds bits to the
   slave-side ID; \ruleid{FAB-ID-GROWTH} warns above 16 bits. Both are area costs, not
   errors. Narrow the master IDs if the area matters.
+\item \textbf{One full ID stops a master's other IDs.} On an AXI4 crossbar or shared bus,
+  the guard (PULP \code{axi_demux_simple}) lets one ID have up to $2^k-1$ transactions in
+  flight, the first such number at or above \col{Max mst trans}: 1 for 1, 3 for 2 or 3, 7
+  for 4 to 7, 15 for 8 to 15. While any ID of a master has that many, the master's next
+  transaction waits, whatever its ID. With \col{Max mst trans} 1 a master has one read and
+  one write in flight in all. With 3 or 7, two IDs cannot both have that many at once.
+
+  What you can do: where several IDs of one master should each have $N$ in flight, set
+  \col{Max mst trans} to $N + 1$ or more.
 \item \textbf{Max mst trans and Max slv trans mean different things per protocol.} The
   vendored PULP crossbars count differently for AXI4 and AXI4-Lite, and BAG passes the
   values through. Table~\ref{tab:limits-trans} shows the meaning. No check reports a
@@ -72,9 +81,10 @@ keep to it yourself.
 \toprule
 Fabric & \col{Max mst trans} & \col{Max slv trans} \\
 \midrule
-AXI4 crossbar & At least this many per ID at each master, not in total. &
+AXI4 crossbar & At least this many per ID at each master, reads and writes counted
+  apart. A master stops when any one of its IDs is full (see below). &
   Writes per slave whose data has not finished. Reads are not limited. \\
-AXI4 shared bus & At least this many per ID at each master. Also the depth of the
+AXI4 shared bus & As for the crossbar. Also the depth of the
   write FIFO of the bus, shared by all masters. & At least this many per ID, across all
   slaves. \\
 AXI4-Lite crossbar or shared bus & This many per master. & This many per slave, reads

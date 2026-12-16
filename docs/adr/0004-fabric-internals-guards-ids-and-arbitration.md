@@ -34,6 +34,8 @@ Decision: The demux counts transactions in flight per full ID (D65), one counter
 
 Rationale: With fewer bits, IDs sharing their low bits would share one limit and be serialised against each other (PULP's default of 3 bits did that). MaxTrans + 1 lets every ID have at least MaxTrans in flight.
 
+Consequences (D136, seed 202612150026): "any counter" means any ID, so while one ID of a master holds 2^idx_width(MaxTrans + 1) - 1, the master's other IDs wait too. With Max mst trans 1 a master has one read and one write in flight in all; with 3 or 7, two IDs cannot both hold that many. The RTL is kept and the manual states it (limits chapter), as D80 does for axi_to_axi_lite; MaxTrans + 2 would give every ID its Max mst trans at once, and an in-house demux can count per ID properly (v2 backlog). The generated test `axi4_crossbars_admit_max_mst_trans_per_id` asserts the exact count (`crossbar_reads_taken`).
+
 ## Fixed priority arbiter keeps its lock
 
 Applies to: `src/hdl_bag/rtl/inhouse/bag_prio_arb.sv` (`bag_prio_arb`, `FixedPrio`)

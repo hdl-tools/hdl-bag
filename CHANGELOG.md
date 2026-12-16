@@ -60,6 +60,10 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
 
 ### Fixed
 
+- The manual now states how many transactions an AXI4 crossbar or shared bus lets a
+  master have in flight: while any one of its IDs holds the most it may (1, 3, 7 or 15,
+  the first at or above Max mst trans), every ID of that master waits. With Max mst trans
+  1 that is one read and one write in all, not one per ID as the manual said.
 - A fixed-priority AXI4 or AXI4-Lite shared bus no longer serves a lower-priority master
   ahead of a higher one that was waiting. Its arbiter locked onto a request while the mux
   was holding writes back, and offered nothing to the slave (with Max mst trans 1, say).
