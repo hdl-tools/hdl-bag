@@ -474,7 +474,8 @@ It also sizes the adapters on master ports.
 \item AXI4 crossbar: the writes per slave whose data has not finished; reads are not
   limited (PULP \code{MaxSlvTrans}).
 \item AXI4-Lite: this many per slave, reads and writes (a FIFO depth).
-\item AXI4 shared bus: at least this many per ID, across all slaves.
+\item AXI4 shared bus: at least this many per ID, across all slaves; the bus waits while
+  any one ID is full (Chapter~\ref{ch:limits}).
 \end{itemize}
 
 It also limits the reads and writes through a \code{bag_axi2apb} or \code{bag_axi2axil}

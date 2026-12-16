@@ -359,7 +359,7 @@ def _lite_lock_while_nothing_offered(spec: Spec) -> bool:
 
 def _crossbar_counter_fills(spec: Spec) -> bool:
     """#264: an AXI4 crossbar master with more than 3 ID bits whose per-ID check fills an ID
-    counter before all its reads are in (crossbar_reads_taken), where order matters."""
+    counter before all its reads are in (crossbar_reads_taken)."""
     for f in spec.fabrics:
         for m in spec.masters:
             if rm.crossbar_path(spec, f, m) is None or (m.id_width or 0) <= 3:

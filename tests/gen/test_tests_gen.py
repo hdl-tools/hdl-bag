@@ -832,18 +832,22 @@ def test_an_axi4_fabric_with_one_transaction_per_master_sends_its_writes_one_at_
 
 
 @pytest.mark.parametrize(
-    ("protocol", "max_trans", "id_width", "expected"),
-    [("AXI4", 1, 4, 1), ("AXI4", 2, 4, 6), ("AXI4", 4, 0, 4), ("AXI4-Lite", 2, 0, 2)],
+    ("protocol", "max_trans", "id_width", "buffered", "expected"),
+    [("AXI4", 1, 4, 6, 1), ("AXI4", 2, 4, 6, 6), ("AXI4", 4, 0, 6, 6), ("AXI4-Lite", 2, 0, 6, 2),
+     ("AXI4", 2, 1, 6, 5), ("AXI4", 3, 1, 6, 5), ("AXI4", 4, 1, 10, 10)],
 )  # fmt: skip
-def test_a_guard_with_one_transaction_lets_one_read_through(
-    protocol: str, max_trans: int, id_width: int, expected: int
+def test_a_guard_lets_reads_through_until_one_id_is_full(
+    protocol: str, max_trans: int, id_width: int, buffered: int, expected: int
 ) -> None:
     """Seed 202611220012: with Max mst trans 1 the guard's axi_demux_simple has 1-bit ID
     counters, full after one read, and a full counter blocks every ID (D80), so a mid-point of
-    six entries still holds one read."""
+    six entries still holds one read. Review of #264 (D136): the master's reads take its IDs
+    by turns and an ID is full at 2^k - 1, not at Max mst trans: with 1-bit IDs, Max mst
+    trans 2 or 3 stops at 5 reads (0, 1, 0, 1, 0), and 4 fills a mid-point of 10 (checked in
+    sim on axi_shared_rr with 1-bit IDs)."""
     f = SimpleNamespace(protocol=protocol, max_mst_trans=max_trans)
     m = SimpleNamespace(id_width=id_width)
-    assert midpoint_reads(f, m, 6) == expected
+    assert midpoint_reads(f, m, buffered) == expected
 
 
 @pytest.mark.parametrize(

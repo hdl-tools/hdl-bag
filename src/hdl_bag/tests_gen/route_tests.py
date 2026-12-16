@@ -1199,7 +1199,7 @@ async def axi4_crossbars_admit_max_mst_trans_per_id(dut: Any) -> None:
             ids = [0, 8] if (m.id_width or 0) > 3 else [0]
             reads = [cocotb.start_soon(drv.master.read(a, 4, arid=i, size=2, prot=drv._prot(0)))
                      for a in words for i in ids]  # fmt: skip
-            await ClockCycles(clocks[f.domain], 100)
+            await ClockCycles(clocks[f.domain], 100 + 4 * len(reads))  # room for a large limit
             taken = sum(not e.write for e in slave.log[n:])
             read_if.r_channel.pause = False
             await Combine(*reads)
