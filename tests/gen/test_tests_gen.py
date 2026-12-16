@@ -34,6 +34,7 @@ from hdl_bag.tests_gen.route_model import (
     byte_write_lands,
     check_read,
     check_write,
+    crossbar_reads_taken,
     midpoint_buffers,
     midpoint_path,
     midpoint_reads,
@@ -843,6 +844,21 @@ def test_a_guard_with_one_transaction_lets_one_read_through(
     f = SimpleNamespace(protocol=protocol, max_mst_trans=max_trans)
     m = SimpleNamespace(id_width=id_width)
     assert midpoint_reads(f, m, 6) == expected
+
+
+@pytest.mark.parametrize(
+    ("max_trans", "ids", "expected"),
+    [(1, [0, 8], 1), (2, [0, 8], 5), (3, [0, 8], 5), (4, [0, 8], 12), (8, [0, 8], 20),
+     (1, [0], 1), (2, [0], 3), (3, [0], 3), (4, [0], 6)],
+)  # fmt: skip
+def test_a_crossbar_takes_reads_until_one_id_fills_its_counter(
+    max_trans: int, ids: list[int], expected: int
+) -> None:
+    """Seed 202612150026 (D136): the guard's axi_demux_simple gets MaxTrans + 1, so each ID
+    counter is idx_width(N + 1) bits and full at all ones (1 for N = 1, 3 for N = 2 or 3, 7 for
+    N = 4), and a full counter stops every ID. N + 2 reads per ID, the IDs taking turns: N = 2
+    takes 0, 8, 0, 8, 0 and stops with ID 0 at 3."""
+    assert crossbar_reads_taken(max_trans, ids) == expected
 
 
 def test_an_apb3_bus_on_the_way_stores_whole_words(tmp_path: Path) -> None:

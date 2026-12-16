@@ -279,6 +279,22 @@ def crossbar_path(spec: Spec, f: Any, m: Any) -> tuple[list[int], Outcome] | Non
     return words, exp
 
 
+def crossbar_reads_taken(max_trans: int, ids: list[int]) -> int:
+    """How many of crossbar_path's reads (Max mst trans + 2 per ID, the IDs taking turns) reach
+    a slave that holds R. The guard's axi_demux_simple gets MaxTrans + 1, so its ID counters
+    are idx_width(MaxTrans + 1) bits, full at all ones, and a full counter stops every ID (D136,
+    as D80); the read it stops waits on AR and holds back the rest.
+    ADR-0004, "AXI guard demux per-ID counters"."""
+    full = (1 << max_trans.bit_length()) - 1  # idx_width(N + 1) = clog2(N + 1) for N >= 1
+    held: Counter[int] = Counter()
+    for _ in range(max_trans + 2):
+        for i in ids:
+            if full in held.values():
+                return held.total()
+            held[i] += 1
+    return held.total()
+
+
 def narrow_apb_path(spec: Spec, m: Any, s: Any) -> tuple[int, Outcome] | None:
     """Word 0x40 of S, if AXI master M reaches this APB slave narrower than 32 bits, cleanly,
     through a bag_axi2apb."""

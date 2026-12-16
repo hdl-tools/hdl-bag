@@ -121,6 +121,10 @@ SEEDS = {
                    "a fixed-priority AXI4-Lite shared bus with Max mst trans 1: its arbiter "
                    "locked onto the waiting low master while the mux held AWs back (W FIFO "
                    "full), so it served it before the high one (D134)"),
+    202612150026: ("sim", "axi4_crossbars_admit_max_mst_trans_per_id", "#264",
+                   "an AXI4 crossbar with Max mst trans 2 and a master with 4 ID bits: the "
+                   "test sent all of ID 0 before ID 8, and ID 0's read over its counter held "
+                   "ID 8's back on AR; a full counter also stops every ID (D136)"),
 }  # fmt: skip
 
 
@@ -353,6 +357,19 @@ def _lite_lock_while_nothing_offered(spec: Spec) -> bool:
     return False
 
 
+def _crossbar_counter_fills(spec: Spec) -> bool:
+    """#264: an AXI4 crossbar master with more than 3 ID bits whose per-ID check fills an ID
+    counter before all its reads are in (crossbar_reads_taken), where order matters."""
+    for f in spec.fabrics:
+        for m in spec.masters:
+            if rm.crossbar_path(spec, f, m) is None or (m.id_width or 0) <= 3:
+                continue
+            assert f.max_mst_trans is not None
+            if rm.crossbar_reads_taken(f.max_mst_trans, [0, 8]) < 2 * (f.max_mst_trans + 2):
+                return True
+    return False
+
+
 def _contention_behind_adapters(spec: Spec) -> bool:
     """#200: an AXI fabric's contention test whose masters sit behind deep adapters (a clock
     crossing, a FIFO or a multi-stage cut), which absorb more writes than 16 slots per master
@@ -446,6 +463,7 @@ SIM_CASES: dict[int, Callable[[Spec], bool]] = {
     202611280008: _rewidened_before_the_narrowest,
     202611290004: _burst_beat_split_then_rewidened,
     202612130018: _lite_lock_while_nothing_offered,
+    202612150026: _crossbar_counter_fills,
     327: _reads_a_word_again,
 }
 
