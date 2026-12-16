@@ -34,6 +34,7 @@ from hdl_bag.tests_gen.route_model import (
     byte_write_lands,
     check_read,
     check_write,
+    crossbar_reads_taken,
     midpoint_buffers,
     midpoint_path,
     midpoint_reads,
@@ -831,18 +832,37 @@ def test_an_axi4_fabric_with_one_transaction_per_master_sends_its_writes_one_at_
 
 
 @pytest.mark.parametrize(
-    ("protocol", "max_trans", "id_width", "expected"),
-    [("AXI4", 1, 4, 1), ("AXI4", 2, 4, 6), ("AXI4", 4, 0, 4), ("AXI4-Lite", 2, 0, 2)],
+    ("protocol", "max_trans", "id_width", "buffered", "expected"),
+    [("AXI4", 1, 4, 6, 1), ("AXI4", 2, 4, 6, 6), ("AXI4", 4, 0, 6, 6), ("AXI4-Lite", 2, 0, 6, 2),
+     ("AXI4", 2, 1, 6, 5), ("AXI4", 3, 1, 6, 5), ("AXI4", 4, 1, 10, 10)],
 )  # fmt: skip
-def test_a_guard_with_one_transaction_lets_one_read_through(
-    protocol: str, max_trans: int, id_width: int, expected: int
+def test_a_guard_lets_reads_through_until_one_id_is_full(
+    protocol: str, max_trans: int, id_width: int, buffered: int, expected: int
 ) -> None:
     """Seed 202611220012: with Max mst trans 1 the guard's axi_demux_simple has 1-bit ID
     counters, full after one read, and a full counter blocks every ID (D80), so a mid-point of
-    six entries still holds one read."""
+    six entries still holds one read. Review of #264 (D136): the master's reads take its IDs
+    by turns and an ID is full at 2^k - 1, not at Max mst trans: with 1-bit IDs, Max mst
+    trans 2 or 3 stops at 5 reads (0, 1, 0, 1, 0), and 4 fills a mid-point of 10 (checked in
+    sim on axi_shared_rr with 1-bit IDs)."""
     f = SimpleNamespace(protocol=protocol, max_mst_trans=max_trans)
     m = SimpleNamespace(id_width=id_width)
-    assert midpoint_reads(f, m, 6) == expected
+    assert midpoint_reads(f, m, buffered) == expected
+
+
+@pytest.mark.parametrize(
+    ("max_trans", "ids", "expected"),
+    [(1, [0, 8], 1), (2, [0, 8], 5), (3, [0, 8], 5), (4, [0, 8], 12), (8, [0, 8], 20),
+     (1, [0], 1), (2, [0], 3), (3, [0], 3), (4, [0], 6)],
+)  # fmt: skip
+def test_a_crossbar_takes_reads_until_one_id_fills_its_counter(
+    max_trans: int, ids: list[int], expected: int
+) -> None:
+    """Seed 202612150026 (D136): the guard's axi_demux_simple gets MaxTrans + 1, so each ID
+    counter is idx_width(N + 1) bits and full at all ones (1 for N = 1, 3 for N = 2 or 3, 7 for
+    N = 4), and a full counter stops every ID. N + 2 reads per ID, the IDs taking turns: N = 2
+    takes 0, 8, 0, 8, 0 and stops with ID 0 at 3."""
+    assert crossbar_reads_taken(max_trans, ids) == expected
 
 
 def test_an_apb3_bus_on_the_way_stores_whole_words(tmp_path: Path) -> None:

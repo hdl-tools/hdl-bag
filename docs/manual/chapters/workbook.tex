@@ -458,9 +458,11 @@ the master ports, or of both. \code{CUT_SLV_PORTS}, \code{CUT_MST_PORTS} and
 \col{Max mst trans} limits the transactions in flight from each master:
 
 \begin{itemize}
-\item AXI4 crossbar: at least this many per ID, not in total (PULP \code{MaxMstTrans}).
+\item AXI4 crossbar: at least this many per ID (PULP \code{MaxMstTrans}); a master waits
+  while any one of its IDs is full, so with 1 it has one read and one write in flight in all
+  (Chapter~\ref{ch:limits}).
 \item AXI4-Lite: this many per master (a FIFO depth).
-\item AXI4 shared bus: at least this many per ID at each master, and the depth of the
+\item AXI4 shared bus: as for the crossbar, and the depth of the
   write FIFO of the mux, shared by all masters.
 \end{itemize}
 
@@ -472,7 +474,8 @@ It also sizes the adapters on master ports.
 \item AXI4 crossbar: the writes per slave whose data has not finished; reads are not
   limited (PULP \code{MaxSlvTrans}).
 \item AXI4-Lite: this many per slave, reads and writes (a FIFO depth).
-\item AXI4 shared bus: at least this many per ID, across all slaves.
+\item AXI4 shared bus: at least this many per ID, across all slaves; the bus waits while
+  any one ID is full (Chapter~\ref{ch:limits}).
 \end{itemize}
 
 It also limits the reads and writes through a \code{bag_axi2apb} or \code{bag_axi2axil}

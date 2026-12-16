@@ -233,17 +233,17 @@ def on_fabric_clock(spec: Spec, f: Any, ports: list[Any], slave: str) -> bool:
 
 
 def midpoint_reads(f: Any, m: Any, buffered: int) -> int:
-    """How many reads master M gets accepted on shared bus F with its slave stalled: what the
-    mid-point holds (BUFFERED), as its guard allows. An AXI4-Lite guard caps a master at Max
-    mst trans. An AXI4 guard admits Max mst trans per ID; with Max mst trans 1 its
-    axi_demux_simple has 1-bit ID counters, full after one read, and a full counter blocks
-    every ID (D80), so one read in all."""
-    trans = f.max_mst_trans or buffered
+    """How many of midpoint_path's reads (BUFFERED + 4, on master M's IDs by turns, as
+    cocotbext-axi gives them) shared bus F accepts with its slave stalled: what the mid-point
+    holds (BUFFERED), as the guard allows. An AXI4-Lite guard caps a master at Max mst trans.
+    An AXI4 guard stops every ID once one is full (reads_until_full, D136; with Max mst trans
+    1 that is one read in all, D80)."""
     if f.protocol == "AXI4-Lite":
-        return int(min(buffered, trans))
-    if trans == 1:
-        return 1
-    return int(min(buffered, trans << (m.id_width or 0)))
+        return int(min(buffered, f.max_mst_trans or buffered))
+    if not f.max_mst_trans:
+        return buffered
+    ids = 1 << (m.id_width or 0)
+    return min(buffered, reads_until_full(f.max_mst_trans, [k % ids for k in range(buffered + 4)]))
 
 
 def midpoint_path(spec: Spec, f: Any) -> tuple[Any, list[int], int] | None:
@@ -277,6 +277,27 @@ def crossbar_path(spec: Spec, f: Any, m: Any) -> tuple[list[int], Outcome] | Non
     if exp is None or exp.slave not in ports or exp.slave in adapted:
         return None
     return words, exp
+
+
+def reads_until_full(max_trans: int, order: list[int]) -> int:
+    """How many reads, on the IDs of ORDER in that order, an AXI4 guard passes to a slave that
+    holds R. Its axi_demux_simple gets MaxTrans + 1, so its ID counters are idx_width(MaxTrans
+    + 1) bits, full at all ones, and a full counter stops every ID (D136, as D80); the read it
+    stops waits on AR and holds back the rest.
+    ADR-0004, "AXI guard demux per-ID counters"."""
+    full = (1 << max_trans.bit_length()) - 1  # idx_width(N + 1) = clog2(N + 1) for N >= 1
+    held: Counter[int] = Counter()
+    for i in order:
+        if full in held.values():
+            break
+        held[i] += 1
+    return held.total()
+
+
+def crossbar_reads_taken(max_trans: int, ids: list[int]) -> int:
+    """How many of crossbar_path's reads (Max mst trans + 2 per ID, the IDs taking turns) reach
+    a slave that holds R (reads_until_full)."""
+    return reads_until_full(max_trans, [i for _ in range(max_trans + 2) for i in ids])
 
 
 def narrow_apb_path(spec: Spec, m: Any, s: Any) -> tuple[int, Outcome] | None:

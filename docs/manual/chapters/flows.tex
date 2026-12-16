@@ -216,8 +216,9 @@ order they run:
   holds.
 \item[\code{axi4_bursts_reach_slaves_and_error_paths}] AXI4 INCR bursts reach their slave,
   and a burst to an unmapped or denied address gets the error on every beat.
-\item[\code{axi4_crossbars_admit_max_mst_trans_per_id}] AXI4 crossbars admit
-  Fabrics > \col{Max mst trans} reads on one ID.
+\item[\code{axi4_crossbars_admit_max_mst_trans_per_id}] AXI4 crossbars take
+  reads on one ID, or on two by turns, until one ID is full: as many as Fabrics >
+  \col{Max mst trans} allows, and no more (Chapter~\ref{ch:limits}).
 \item[\code{narrow_apb_behind_axi2apb_keeps_lanes_strobes_and_errors}] APB slaves narrower
   than 32 bits behind \code{bag_axi2apb}: addresses, byte lanes, strobes, and an error on
   any beat.
