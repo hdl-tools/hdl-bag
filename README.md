@@ -10,7 +10,7 @@ spec; every output is generated deterministically from it.
 
 ```mermaid
 flowchart LR
-    xlsx[/"Spec workbook<br/>(.xlsx)"/] --> check{{"bag check<br/>104 rules"}}
+    xlsx[/"Spec workbook<br/>(.xlsx)"/] --> check{{"bag check<br/>validation rules"}}
     check --> ir[("YAML IR<br/>canonical spec")]
     ir --> gen["bag generate"]
     gen --> rtl["RTL<br/>fabrics, bridges,<br/>adapters, wrapper"]
@@ -30,7 +30,7 @@ flowchart LR
 Version 1.0.0, on PyPI. Phases 1 to 4 and 6 are done, and v1.0.0 is released. Phase 5
 (formal and the nightly regression) is in its gate: two consecutive weeks of green
 scheduled nightlies. The current window started on 2026-12-16 and has been green every
-night since (six nights to 2026-12-21). The Phase 5 report follows the window.
+night since. The Phase 5 report follows the window.
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ flowchart LR
 | Canonical YAML IR, byte-identical across runs | An RTL manual (after Phase 5) |
 | `bag regress`: random configurations through check, generate, lint, compile, the generated tests and formal | |
 | Nightly regression workflow, and `bag shrink` to reduce a failing spec (checked against real formal tools) | |
-| Every seed a nightly found failing, shrunk and kept in the regression corpus | |
+| Seeds the nightly or `bag regress` found failing, shrunk and kept in `tests/configs/regress` | |
 | Example workbooks in [examples](examples), each `bag check` clean and run end to end in CI | |
 | AXI4 and AXI4-Lite crossbars and shared buses (backed by [PULP axi](docs/third-party.md)), AHB-Lite single-layer bus, APB3/APB4 decoder-mux | |
 | Bridges: axi2apb, axi2ahb, ahb2axi, ahb2apb, apb2axi, apb2ahb, axi2axil | |
@@ -82,7 +82,7 @@ Phase reports: [Phase 1](docs/phase-1-report.md), [Phase 2](docs/phase-2-report.
 ## What BAG builds
 
 A wrapper holds the fabrics the workbook names, the adapters on their ports and the
-bridges between them. An example of the shape (the `demo_ss` sample is like it):
+bridges between them. An example of the shape (a simplified view of the `demo_ss` sample):
 
 ```mermaid
 flowchart LR
@@ -211,9 +211,10 @@ formal/<project>_decode.sv, .sby  address-decode properties and their SymbiYosys
 formal/<project>_reset.sv, .sby   quiet-in-reset properties and their job (prove and cover)
 formal/<project>_protocol.sv, .sby  port-protocol checkers on every top-level port and their job
 formal/<project>_route_<unit>.sv, .sby  routing properties, one job per fabric and bridge
-formal/bag_faxi4.sv, bag_fahb.sv  in-house AXI4 and AHB-Lite protocol properties
-formal/bag_step.v, vendor/  the formal environment's step registers; the ZipCPU AXI4-Lite
-                         and APB checkers, with LICENSE (these file names carry Module prefix, if set)
+formal/bag_faxi4.sv, bag_fahb.sv  in-house AXI4 and AHB-Lite protocol properties, where such a port exists
+formal/bag_step.v       the formal environment's step registers
+                         (bag_faxi4, bag_fahb and bag_step carry Module prefix, if set)
+formal/vendor/zipcpu/   the ZipCPU AXI4-Lite and APB checkers, with LICENSE
 sim/coverage.md          written by bag sim: what the tests exercised (paths, responses, secure, bursts); report only
 ```
 
@@ -268,7 +269,8 @@ flowchart LR
     ref --> fg
     tpl["templates/<br/>manifests + Jinja"] --> gen
     rtlsrc["rtl/inhouse, rtl/vendor/pulp,<br/>formal/vendor"] --> gen
-    reg["regress/<br/>random configs, runner,<br/>shrinker"] --> reader
+    reg["regress/<br/>random configs, runner"] --> reader
+    shr["shrink/<br/>smallest failing config"] --> reader
 ```
 
 ```sh
