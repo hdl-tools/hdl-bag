@@ -1130,6 +1130,31 @@ def test_an_axi_master_that_reaches_no_slave_is_left_out_of_the_handshake_orderi
     assert {t.master for t in found} == {"m1"} and required["m0"] == ()
 
 
+def test_the_handshake_orderings_reach_a_slave_whose_region_is_shorter_than_twelve_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nightly seed 202612240003: an AXI slave's only region was 32 bytes, so twelve words
+    from its base ran past it and the test failed "no master reaches it". The traffic now
+    stays on the clean words from the base: here 6, as the slave's model answers word 6 with
+    its error response."""
+    from hdl_bag.regress.generate import check
+    from hdl_bag.tests_gen import route_tests
+
+    c = Cfg("ordershort", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 32, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "x", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.slave("s0", "AXI4", 32, 32, "D0").link("x", "s0", 0).option("s0", **AXI4_NA)
+    c.region("s0", "r0", 0x4000_0000, 32)
+    _, result = check(c, tmp_path)
+    assert not result.errors
+    monkeypatch.setattr(route_tests, "SPEC", resolve(result), raising=False)
+    found, required = route_tests._ordering_targets()
+    assert [(t.slave, t.base, t.words) for t in found] == [("s0", 0x4000_0000, 6)]
+    assert required["s0"] == ("aw", "w", "ar")
+
+
 def test_the_handshake_ordering_test_applies_only_where_an_axi_port_is_reached(
     tmp_path: Path,
 ) -> None:
