@@ -125,6 +125,9 @@ SEEDS = {
                    "an AXI4 crossbar with Max mst trans 2 and a master with 4 ID bits: the "
                    "test sent all of ID 0 before ID 8, and ID 0's read over its counter held "
                    "ID 8's back on AR; a full counter also stops every ID (D136)"),
+    202612240003: ("sim", "axi_ports_take_every_handshake_ordering", "#266",
+                   "an AXI slave whose only region is shorter than twelve words (16 bytes after "
+                   "the shrink, 32 in the seed): the ordering test takes the clean words it has"),
 }  # fmt: skip
 
 
@@ -370,6 +373,23 @@ def _crossbar_counter_fills(spec: Spec) -> bool:
     return False
 
 
+def _ordering_port_under_twelve_words(spec: Spec) -> bool:
+    """#266: an AXI port the handshake-ordering test reaches only by fewer than twelve clean
+    words from a base (_ordering_targets' fallback)."""
+    from hdl_bag.tests_gen import route_tests
+
+    before = dict(vars(route_tests))
+    route_tests.SPEC = spec  # _ordering_targets reads the generated test's module global
+    try:
+        found, _ = route_tests._ordering_targets()
+    finally:
+        if "SPEC" in before:
+            route_tests.SPEC = before["SPEC"]
+        else:
+            del route_tests.SPEC
+    return any(t.words < 12 for t in found)
+
+
 def _contention_behind_adapters(spec: Spec) -> bool:
     """#200: an AXI fabric's contention test whose masters sit behind deep adapters (a clock
     crossing, a FIFO or a multi-stage cut), which absorb more writes than 16 slots per master
@@ -464,6 +484,7 @@ SIM_CASES: dict[int, Callable[[Spec], bool]] = {
     202611290004: _burst_beat_split_then_rewidened,
     202612130018: _lite_lock_while_nothing_offered,
     202612150026: _crossbar_counter_fills,
+    202612240003: _ordering_port_under_twelve_words,
     327: _reads_a_word_again,
 }
 

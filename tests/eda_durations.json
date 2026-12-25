@@ -910,6 +910,7 @@
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202611900021]": 22.77,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202612130018]": 17.0,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202612150026]": 15.0,
+ "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[202612240003]": 15.0,
  "tests/regress/test_regress_corpus.py::test_a_shrunk_seed_passes_the_step_it_failed[327]": 19.17,
  "tests/regress/test_regress_eda.py::test_a_bridge_into_axi_onto_a_narrower_address_fabric_lints_clean": 0.84,
  "tests/regress/test_regress_eda.py::test_a_design_whose_only_width_converter_is_axi4_lite_lints_clean": 1.52,
