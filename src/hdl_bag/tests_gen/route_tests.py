@@ -1585,7 +1585,8 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
             if base + 4 * k >= 1 << width[master]:
                 return k
             e = route(SPEC, master, base + 4 * k, write, False, {})
-            if e.slave != slave or e.slave_error or e.may_refuse:
+            # A tied-off error (masked) still loses the word: the model stores nothing there.
+            if e.slave != slave or e.slave_error or e.hits_error_word or e.may_refuse:
                 return k
         return 12
 
@@ -1612,10 +1613,18 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
     def master_ways(name: str, need: int) -> list[_Target]:
         return [t for r in regions if (t := target(r, name, need)) is not None]
 
-    def fullest(ways: Callable[[str, int], list[_Target]], port: str) -> list[_Target]:
-        """Ways in with all 12 words if there are any, else with as many clean words in a row
-        as there are (a short region, seed 202612240003)."""
-        return ways(port, 12) or ways(port, 1)
+    def fullest(port: str, *ways: Callable[[str, int], list[_Target]]) -> list[_Target]:
+        """Ways in with all 12 words if any of WAYS has them, else the ways with as many clean
+        words in a row as there are (a short region, seed 202612240003)."""
+        return next((t for need in (12, 1) for w in ways if (t := w(port, need))), [])
+
+    def best(options: list[_Target]) -> _Target:
+        """Both directions first, then the longest run (the first of equals, as before)."""
+        return max(options, key=lambda t: (t.writes and t.reads, t.writes, t.reads, t.words))
+
+    def partner(options: list[_Target], first: _Target) -> list[_Target]:
+        other = [t for t in options if t.writes != first.writes]
+        return [max(other, key=lambda t: t.words)] if other else []
 
     regions = sorted((r for r in SPEC.memory_map if r.slave in slave_names),
                      key=lambda r: (r.access != "RW", r.secure, r.base))  # fmt: skip
@@ -1631,32 +1640,30 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
     # Slaves nothing reaches: bag check warns about these (D105).
     shut = set(_axi_names(SPEC.slaves)) - {s for _, s in pairs}
     for s in sorted(_axi_names(SPEC.slaves) - shut):
-        options = fullest(slave_ways, s)
-        if not options:
-            # A default slave can be reached only by misses (seed 202611220042: its own region
-            # is denied, D32): try the route model's probe addresses.
-            # No secure guard here: route() already makes an APB3 or PROT-tied master's
-            # access non-secure, so a probe into a secure-only region does not reach it.
-            options = fullest(probe_ways, s)
+        # A default slave can be reached only by misses (seed 202611220042: its own region is
+        # denied, D32): the route model's probe addresses come after its regions.
+        # No secure guard there: route() already makes an APB3 or PROT-tied master's access
+        # non-secure, so a probe into a secure-only region does not reach it.
+        options = fullest(s, slave_ways, probe_ways)
         if not options and any(refused(m.name, r) for r in regions if r.slave == s
                                for m in SPEC.masters):  # fmt: skip
             continue
         assert options, f"AXI slave {s}: no master reaches it, so no ordering can be checked"
-        found.append(max(options, key=lambda t: (t.writes and t.reads, t.writes, t.reads)))
+        found.append(best(options))
         # A read-only and a write-only way in together cover all three of its channels.
         if not (found[-1].writes and found[-1].reads):
-            found += [t for t in options if t.writes != found[-1].writes][:1]
+            found += partner(options, found[-1])
     # A master that reaches no slave has no B or R a model answers, as a slave nothing reaches
     # has no AW, W or AR (D105; shrunk seed 202611250042).
     for name in sorted(_axi_names(SPEC.masters) & {m for m, _ in pairs}):
-        options = fullest(master_ways, name)
+        options = fullest(name, master_ways)
         if not options and any(refused(name, r) for r in regions):
             continue
         assert options, f"AXI master {name}: it reaches no slave, so no ordering can be checked"
         if not any(t.master == name and t.writes and t.reads for t in found):
-            found.append(max(options, key=lambda t: (t.writes and t.reads, t.writes, t.reads)))
+            found.append(best(options))
             if not (found[-1].writes and found[-1].reads):
-                found += [t for t in options if t.writes != found[-1].writes][:1]
+                found += partner(options, found[-1])
     required: dict[str, tuple[str, ...]] = {}
     for s in _axi_names(SPEC.slaves):
         mine = [t for t in found if t.slave == s]

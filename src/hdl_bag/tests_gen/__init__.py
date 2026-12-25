@@ -59,7 +59,9 @@ def _ordering_ports(spec: Spec) -> bool:
                 continue
             for write in (True, False):
                 o = route(spec, m.name, r.base, write, False, {})
-                usable = o.slave is not None and not (o.may_refuse or o.slave_error or o.miss)
+                usable = o.slave is not None and not (
+                    o.may_refuse or o.slave_error or o.hits_error_word or o.miss
+                )
                 if usable and (m.name in axi or o.slave in axi):
                     return True
     return False
