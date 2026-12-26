@@ -1130,6 +1130,63 @@ def test_an_axi_master_that_reaches_no_slave_is_left_out_of_the_handshake_orderi
     assert {t.master for t in found} == {"m1"} and required["m0"] == ()
 
 
+def _short_regions(shape: str) -> Cfg:
+    """An AXI4 master on an AXI4 fabric, with slave regions shorter than twelve words."""
+    c = Cfg("ordershort", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 32, 32, "D0", "round-robin")
+    default = shape == "default"
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "x", 0)
+    c.decode("m0", "default-slave" if default else "DECERR", default="s0" if default else None)
+    c.option("m0", **AXI4_NA)
+    if shape == "masked":  # PSLVERR tied off: the error word answers OKAY and stores nothing
+        c.fabric("p", "APB4", 32, 32, "D0")
+        c.bridge("b0", 0x4000_0000, template="bag_axi2apb")
+        c.link("x", "b0", 0).link("b0", "p", 0).decode("b0", "PSLVERR")
+        c.option("b0", pslverr="tie-0", **APB4_NA)
+        c.region("b0", "w0", 0x4000_0000, 0x1_0000)
+        c.slave("s0", "APB4", 32, 32, "D0").link("p", "s0", 0).option("s0", **APB4_NA)
+        c.region("s0", "r0", 0x4000_0000, 32)
+        return c
+    c.slave("s0", "AXI4", 32, 32, "D0").link("x", "s0", 0).option("s0", **AXI4_NA)
+    c.region("s0", "r0", 0x4000_0000, 16 if shape in ("default", "two") else 32)
+    if shape == "two":
+        c.region("s0", "r1", 0x4000_1000, 32)
+    if shape == "default":
+        c.slave("s1", "AXI4", 32, 32, "D0").link("x", "s1", 1).option("s1", **AXI4_NA)
+        c.region("s1", "r0", 0x5000_0000, 0x1000)
+    return c
+
+
+@pytest.mark.parametrize(
+    ("shape", "want"),
+    [
+        ("one", ("s0", 0x4000_0000, 6)),  # word 6 is the slave model's error word
+        ("two", ("s0", 0x4000_1000, 6)),  # the longer run, not the first region's 2 words
+        ("default", ("s0", 0x0, 12)),  # twelve words by a miss beat 4 in its own region
+        ("masked", ("s0", 0x4000_0000, 6)),  # the tied-off error word is not a clean one
+    ],
+)
+def test_the_handshake_orderings_reach_a_slave_whose_region_is_shorter_than_twelve_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: str, want: tuple[str, int, int]
+) -> None:
+    """Nightly seed 202612240003: an AXI slave's only region was 32 bytes, so twelve words
+    from its base ran past it and the test failed "no master reaches it". The traffic now
+    takes the longest run of clean words to the slave, after any twelve-word way in (a
+    default slave's misses included); a word that hits the model's error word is not clean
+    even where the error is tied off on the way (review of #266)."""
+    from hdl_bag.regress.generate import check
+    from hdl_bag.tests_gen import route_tests
+
+    _, result = check(_short_regions(shape), tmp_path)
+    assert [f.message for f in result.errors] == []
+    monkeypatch.setattr(route_tests, "SPEC", resolve(result), raising=False)
+    found, required = route_tests._ordering_targets()
+    assert [(t.slave, t.base, t.words) for t in found if t.slave == "s0"] == [want]
+    assert all(t.writes and t.reads for t in found)
+    assert required["m0"] == ("b", "r")
+
+
 def test_the_handshake_ordering_test_applies_only_where_an_axi_port_is_reached(
     tmp_path: Path,
 ) -> None:
