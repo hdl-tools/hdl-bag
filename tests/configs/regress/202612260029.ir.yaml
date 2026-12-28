@@ -1,0 +1,214 @@
+schema: '0.7'
+project:
+  name: rnd202612260029
+  module_prefix: null
+  revision: seed 202612260029
+  author: BAG
+  sv_std: IEEE 1800-2017
+  output_dir: out/rnd202612260029
+  outputs:
+    rtl: true
+    c_header: true
+    doc: true
+    tests: true
+    formal: true
+  lint_tools:
+    - slang
+    - verilator
+    - verible
+  simulator: verilator
+clocks:
+  - name: clk_0
+    mhz: 100
+    source: top port
+    domain: D0
+    reset: rst_0_n
+  - name: clk_2
+    mhz: 100
+    source: top port
+    domain: D2
+    reset: rst_2_n
+resets:
+  - name: rst_0_n
+    polarity: active-low
+    assertion: async
+    deassertion: sync
+    source: top port
+    domain: D0
+  - name: rst_2_n
+    polarity: active-low
+    assertion: async
+    deassertion: sync
+    source: top port
+    domain: D2
+fabrics:
+  - name: f0
+    protocol: AXI4
+    topology: crossbar
+    data_width: 32
+    addr_width: 32
+    domain: D0
+    arbitration: round-robin
+    latency_mode: NO_LATENCY
+    max_mst_trans: 1
+    max_slv_trans: 1
+    midpoint: null
+    template: bag_axi_xbar
+    backing_ip: PULP
+    external_module: null
+    master_ports:
+      - index: 0
+        port: m1
+        priority: null
+      - index: 1
+        port: m2
+        priority: null
+    slave_ports:
+      - index: 0
+        port: s0
+        priority: null
+    id_width:
+      master_side: 1
+      slave_side: 2
+    max_parallel: 1
+    addr_rules:
+      - slave_port: 0
+        slave: s0
+        region: r0
+        base: '0x4000_0000'
+        end: '0x4000_000F'
+        access: RW
+        secure: false
+    access_rules: []
+    decode:
+      - master: m1
+        miss: default-slave
+        default_slave: s0
+        aliases: []
+      - master: m2
+        miss: SLVERR
+        default_slave: null
+        aliases: []
+masters:
+  - name: m1
+    protocol: AXI4
+    fabric: f0
+    data_width: 32
+    addr_width: 12
+    id_width: 1
+    user_width: 0
+    domain: D0
+    max_outstanding_rd: 1
+    max_outstanding_wr: 1
+  - name: m2
+    protocol: AXI4
+    fabric: f0
+    data_width: 32
+    addr_width: 32
+    id_width: 1
+    user_width: 0
+    domain: D0
+    max_outstanding_rd: 1
+    max_outstanding_wr: 1
+slaves:
+  - name: s0
+    protocol: AXI4-Lite
+    fabric: f0
+    data_width: 32
+    addr_width: 12
+    id_width: null
+    id_width_auto: false
+    user_width: 0
+    domain: D0
+    error_response: SLVERR
+    wait_states: 0
+bridges: []
+adapters:
+  - name: f0_pc_2_s0
+    type: pc
+    port: s0
+    fabric: f0
+    chain_index: 0
+    template: bag_pc
+    params:
+      from: AXI4
+      to: AXI4-Lite
+    placed_in: rnd202612260029_top
+    rtl_name: u_f0_pc_2_s0
+port_options:
+  - port: m1
+    fifo_depth: 0
+    slice: none
+    prot: drive
+    qos: drive
+    region: drive
+    cache: drive
+    lock: drive
+    pstrb: n/a
+    pslverr: n/a
+  - port: m2
+    fifo_depth: 0
+    slice: none
+    prot: drive
+    qos: drive
+    region: drive
+    cache: drive
+    lock: drive
+    pstrb: n/a
+    pslverr: n/a
+  - port: s0
+    fifo_depth: 0
+    slice: none
+    prot: drive
+    qos: n/a
+    region: n/a
+    cache: n/a
+    lock: n/a
+    pstrb: n/a
+    pslverr: n/a
+user_ports: []
+memory_map:
+  - slave: s0
+    region: r0
+    base: '0x4000_0000'
+    size: '0x0000_0010'
+    access: RW
+    secure: false
+    fabric: f0
+hierarchy:
+  top: rnd202612260029_top
+  wrappers: []
+  placement:
+    - instance: f0
+      kind: fabric
+      wrapper: rnd202612260029_top
+      rtl_name: u_f0
+    - instance: f0_pc_2_s0
+      kind: adapter
+      wrapper: rnd202612260029_top
+      rtl_name: u_f0_pc_2_s0
+wrapper:
+  top: rnd202612260029_top
+  port_style: flat
+  signal_pattern: '{port}_{proto}_{signal}'
+  clock_reset_ports: one per domain
+  package: rnd202612260029_pkg
+  file_header: null
+  extra_inputs: []
+  adapter_placement: with fabric
+  adapter_naming: '{from}_{type}_2_{to}'
+  subwrapper_port_naming: '{instance}_{proto}_{signal}'
+  ports:
+    - port: m1
+      exposed: true
+      prefix: null
+    - port: m2
+      exposed: true
+      prefix: null
+    - port: s0
+      exposed: true
+      prefix: null
+provenance:
+  bag_version: 1.0.0
+  source: rnd202612260029.ir.yaml
+  sha256: bcaa860d3c4425a74f27e0739a6bab4024476a8321d3c9eb7576d61058660b05

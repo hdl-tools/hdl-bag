@@ -1130,6 +1130,60 @@ def test_an_axi_master_that_reaches_no_slave_is_left_out_of_the_handshake_orderi
     assert {t.master for t in found} == {"m1"} and required["m0"] == ()
 
 
+@pytest.mark.parametrize(
+    ("shape", "targets", "m1", "s0"),
+    [
+        # m1's misses all refused: left out; s0 still has m0.
+        ("tied", {("m0", "s0", 0x4000_0000)}, (), ("aw", "w", "ar")),
+        # No tie: m1 reaches its default slave by a miss, which the test then drives.
+        ("untied", {("m0", "s0", 0x4000_0000), ("m1", "s0", 0x0)}, ("b", "r"), ("aw", "w", "ar")),
+        # m0 denied s0 too: s0 is reached only by m1's refused misses, so it is left out.
+        ("slave", {("m0", "s1", 0x5000_0000)}, (), ()),
+    ],
+)
+def test_a_port_whose_every_miss_is_refused_is_left_out_of_the_handshake_orderings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    shape: str,
+    targets: set[tuple[str, str, int]],
+    m1: tuple[str, ...],
+    s0: tuple[str, ...],
+) -> None:
+    """Nightly seed 202612260029: Access_Rules deny m1 its only slave, which is its default
+    slave, so only misses reach it (D32); with AxCACHE tied to 0 a downsizer on the way
+    refuses each of them (D104). m1 has no B or R a model answers, as a master that reaches
+    nothing, so the test leaves it out instead of failing "it reaches no slave"; a slave
+    only such misses reach likewise (review of #267). Untied, the misses are its way in."""
+    from hdl_bag.refmodel import reachable
+    from hdl_bag.regress.generate import check
+    from hdl_bag.tests_gen import route_tests
+
+    c = Cfg("orderrefused", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 128, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 128, 32, "D0").link("m0", "x", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.master("m1", "AXI4", 128, 32, "D0").link("m1", "x", 1)
+    tie = {} if shape == "untied" else {"cache": "tie-0"}
+    c.decode("m1", "default-slave", default="s0").option("m1", **{**AXI4_NA, **tie})
+    c.slave("s0", "AXI4-Lite", 64, 32, "D0").link("x", "s0", 0).option("s0", **AXIL_NA)
+    c.region("s0", "r0", 0x4000_0000, 0x1000)
+    c.access("m1", "s0", "-")
+    if shape == "slave":
+        c.access("m0", "s0", "-")
+        c.slave("s1", "AXI4", 128, 32, "D0").link("x", "s1", 1).option("s1", **AXI4_NA)
+        c.region("s1", "r0", 0x5000_0000, 0x1000)
+        c.access("m1", "s1", "-")
+    _, result = check(c, tmp_path)
+    assert [f.message for f in result.errors] == []
+    spec = resolve(result)
+    assert ("m1", "s0") in reachable(spec)  # else the loops would skip m1 and s0 anyway
+    monkeypatch.setattr(route_tests, "SPEC", spec, raising=False)
+    found, required = route_tests._ordering_targets()
+    assert {(t.master, t.slave, t.base) for t in found} == targets
+    assert (required["m1"], required["s0"]) == (m1, s0)
+
+
 def _short_regions(shape: str) -> Cfg:
     """An AXI4 master on an AXI4 fabric, with slave regions shorter than twelve words."""
     c = Cfg("ordershort", phase=5)
