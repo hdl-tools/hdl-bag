@@ -1613,6 +1613,10 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
     def master_ways(name: str, need: int) -> list[_Target]:
         return [t for r in regions if (t := target(r, name, need)) is not None]
 
+    def master_probe_ways(name: str, need: int) -> list[_Target]:
+        return [t for a in probes(SPEC) for s in sorted(slave_names)
+                if (t := target_at(a, s, name, need)) is not None]  # fmt: skip
+
     def fullest(port: str, *ways: Callable[[str, int], list[_Target]]) -> list[_Target]:
         """Ways in with all 12 words if any of WAYS has them, else the ways with as many clean
         words in a row as there are (a short region, seed 202612240003)."""
@@ -1630,9 +1634,12 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
                      key=lambda r: (r.access != "RW", r.secure, r.base))  # fmt: skip
 
     def refused(master: str, r: Any) -> bool:
+        return refused_at(master, r.base)
+
+    def refused_at(master: str, a: int) -> bool:
         """D104: a converter on the way refuses this master's words, so no traffic is possible."""
-        return r.base < 1 << width[master] and any(
-            route(SPEC, master, r.base, write, False, {}).may_refuse for write in (True, False)
+        return a < 1 << width[master] and any(
+            route(SPEC, master, a, write, False, {}).may_refuse for write in (True, False)
         )
 
     found: list[_Target] = []
@@ -1655,9 +1662,13 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
             found += partner(options, found[-1])
     # A master that reaches no slave has no B or R a model answers, as a slave nothing reaches
     # has no AW, W or AR (D105; shrunk seed 202611250042).
+    # As for slaves, a master whose slave is its default slave may reach it only by misses,
+    # and a converter may refuse those (seed 202612260029: Access_Rules deny its region, and
+    # with AxCACHE tied to 0 a downsizer refuses every miss, D104).
     for name in sorted(_axi_names(SPEC.masters) & {m for m, _ in pairs}):
-        options = fullest(name, master_ways)
-        if not options and any(refused(name, r) for r in regions):
+        options = fullest(name, master_ways, master_probe_ways)
+        if not options and (any(refused(name, r) for r in regions)
+                            or any(refused_at(name, a) for a in probes(SPEC))):  # fmt: skip
             continue
         assert options, f"AXI master {name}: it reaches no slave, so no ordering can be checked"
         if not any(t.master == name and t.writes and t.reads for t in found):

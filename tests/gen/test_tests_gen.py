@@ -1130,6 +1130,33 @@ def test_an_axi_master_that_reaches_no_slave_is_left_out_of_the_handshake_orderi
     assert {t.master for t in found} == {"m1"} and required["m0"] == ()
 
 
+def test_a_master_whose_every_miss_is_refused_is_left_out_of_the_handshake_orderings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nightly seed 202612260029: Access_Rules deny m1 its only slave, which is its default
+    slave, so only misses reach it (D32); with AxCACHE tied to 0 a downsizer on the way
+    refuses each of them (D104). m1 has no B or R a model answers, as a master that reaches
+    nothing, so the test leaves it out instead of failing "it reaches no slave"."""
+    from hdl_bag.regress.generate import check
+    from hdl_bag.tests_gen import route_tests
+
+    c = Cfg("orderrefused", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 128, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 128, 32, "D0").link("m0", "x", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.master("m1", "AXI4", 128, 32, "D0").link("m1", "x", 1)
+    c.decode("m1", "default-slave", default="s0").option("m1", **{**AXI4_NA, "cache": "tie-0"})
+    c.slave("s0", "AXI4-Lite", 64, 32, "D0").link("x", "s0", 0).option("s0", **AXIL_NA)
+    c.region("s0", "r0", 0x4000_0000, 0x1000)
+    c.access("m1", "s0", "-")
+    _, result = check(c, tmp_path)
+    assert [f.message for f in result.errors] == []
+    monkeypatch.setattr(route_tests, "SPEC", resolve(result), raising=False)
+    found, required = route_tests._ordering_targets()
+    assert {t.master for t in found} == {"m0"} and required["m1"] == ()
+
+
 def _short_regions(shape: str) -> Cfg:
     """An AXI4 master on an AXI4 fabric, with slave regions shorter than twelve words."""
     c = Cfg("ordershort", phase=5)
