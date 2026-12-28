@@ -128,6 +128,11 @@ SEEDS = {
     202612240003: ("sim", "axi_ports_take_every_handshake_ordering", "#266",
                    "an AXI slave whose only region is shorter than twelve words (16 bytes after "
                    "the shrink, 32 in the seed): the ordering test takes the clean words it has"),
+    202612260029: ("sim", "axi_ports_take_every_handshake_ordering", "#267",
+                   "an AXI master that reaches its default slave only by misses: the ordering "
+                   "test tries the probe addresses for masters too (the seed's misses were all "
+                   "refused, CACHE tied before a downsizer, D104; the shrink drifted to a 12-bit "
+                   "master that cannot address the region, and the host test keeps the refusal)"),
 }  # fmt: skip
 
 
@@ -373,21 +378,36 @@ def _crossbar_counter_fills(spec: Spec) -> bool:
     return False
 
 
-def _ordering_port_under_twelve_words(spec: Spec) -> bool:
-    """#266: an AXI port the handshake-ordering test reaches only by fewer than twelve clean
-    words from a base (_ordering_targets' fallback)."""
+def _ordering_targets(spec: Spec) -> list[Any]:
     from hdl_bag.tests_gen import route_tests
 
     before = dict(vars(route_tests))
     route_tests.SPEC = spec  # _ordering_targets reads the generated test's module global
     try:
-        found, _ = route_tests._ordering_targets()
+        return route_tests._ordering_targets()[0]
     finally:
         if "SPEC" in before:
             route_tests.SPEC = before["SPEC"]
         else:
             del route_tests.SPEC
-    return any(t.words < 12 for t in found)
+
+
+def _ordering_port_under_twelve_words(spec: Spec) -> bool:
+    """#266: an AXI port the handshake-ordering test reaches only by fewer than twelve clean
+    words from a base (_ordering_targets' fallback)."""
+    return any(t.words < 12 for t in _ordering_targets(spec))
+
+
+def _ordering_master_only_by_miss(spec: Spec) -> bool:
+    """#267: an AXI master whose every handshake-ordering target is a miss (no region of the
+    target's slave holds its base)."""
+    found = _ordering_targets(spec)
+
+    def miss(t: Any) -> bool:
+        return not any(r.slave == t.slave and r.base <= t.base < r.base + r.size
+                       for r in spec.memory_map)  # fmt: skip
+
+    return any(all(miss(t) for t in found if t.master == m) for m in {t.master for t in found})
 
 
 def _contention_behind_adapters(spec: Spec) -> bool:
@@ -485,6 +505,7 @@ SIM_CASES: dict[int, Callable[[Spec], bool]] = {
     202612130018: _lite_lock_while_nothing_offered,
     202612150026: _crossbar_counter_fills,
     202612240003: _ordering_port_under_twelve_words,
+    202612260029: _ordering_master_only_by_miss,
     327: _reads_a_word_again,
 }
 
