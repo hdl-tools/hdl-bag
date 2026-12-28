@@ -1633,14 +1633,13 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
     regions = sorted((r for r in SPEC.memory_map if r.slave in slave_names),
                      key=lambda r: (r.access != "RW", r.secure, r.base))  # fmt: skip
 
-    def refused(master: str, r: Any) -> bool:
-        return refused_at(master, r.base)
-
-    def refused_at(master: str, a: int) -> bool:
-        """D104: a converter on the way refuses this master's words, so no traffic is possible."""
-        return a < 1 << width[master] and any(
-            route(SPEC, master, a, write, False, {}).may_refuse for write in (True, False)
-        )
+    def refused_at(master: str, a: int, slave: str | None = None) -> bool:
+        """D104: a converter on the way refuses this master's words (to SLAVE, if given), so
+        no traffic is possible. probes() includes every region base."""
+        if a >= 1 << width[master]:
+            return False
+        outs = [route(SPEC, master, a, write, False, {}) for write in (True, False)]
+        return any(e.may_refuse and slave in (None, e.slave) for e in outs)
 
     found: list[_Target] = []
     pairs = reachable(SPEC)
@@ -1652,7 +1651,11 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
         # No secure guard there: route() already makes an APB3 or PROT-tied master's access
         # non-secure, so a probe into a secure-only region does not reach it.
         options = fullest(s, slave_ways, probe_ways)
-        if not options and any(refused(m.name, r) for r in regions if r.slave == s
+        # Its region base refused, or a miss that reaches it (seed 202612260029, review of #267).
+        bases = [r.base for r in regions if r.slave == s]
+        if not options and any(refused_at(m.name, b) for b in bases for m in SPEC.masters):
+            continue
+        if not options and any(refused_at(m.name, a, s) for a in probes(SPEC)
                                for m in SPEC.masters):  # fmt: skip
             continue
         assert options, f"AXI slave {s}: no master reaches it, so no ordering can be checked"
@@ -1667,8 +1670,7 @@ def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
     # with AxCACHE tied to 0 a downsizer refuses every miss, D104).
     for name in sorted(_axi_names(SPEC.masters) & {m for m, _ in pairs}):
         options = fullest(name, master_ways, master_probe_ways)
-        if not options and (any(refused(name, r) for r in regions)
-                            or any(refused_at(name, a) for a in probes(SPEC))):  # fmt: skip
+        if not options and any(refused_at(name, a) for a in probes(SPEC)):
             continue
         assert options, f"AXI master {name}: it reaches no slave, so no ordering can be checked"
         if not any(t.master == name and t.writes and t.reads for t in found):
