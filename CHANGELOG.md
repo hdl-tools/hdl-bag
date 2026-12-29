@@ -47,6 +47,10 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
   another reason: a write-only region that every master may only read, a slave behind a
   bridge that no master may use, a secure-only region whose masters all have PROT tied, or a
   region above every master's address range. The generated tests leave such a slave out.
+- `ACC-UNREACHABLE-SLAVE` no longer warns about a default slave that Access_Rules deny to
+  every master: their misses still reach it. It warns only if no miss does.
+- The handshake-ordering test is generated wherever it finds traffic to plan, misses to a
+  default slave included; it used to look only at region base addresses.
 - `WRAP-FILE-HEADER` refuses a File header path outside the workbook's folder: an absolute
   path, or one that climbs out with `..`.
 - `bag lint`, `bag sim` and `bag flow` refuse a file-list entry or include directory that

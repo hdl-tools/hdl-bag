@@ -293,8 +293,12 @@ def check_access_rules(ctx: Context) -> None:
         seen[m, s] = row.row
 
     rules = access_rules(ctx)
+    # D138: misses reach a default slave whatever Access_Rules say (D32), so whether one does is
+    # check_unreachable_slaves' call, on the routes.
+    defaults = {str(r["Default slave"].value) for r in ctx.raw.address_decode
+                if str(r["Miss response"].value) == "default-slave"}  # fmt: skip
     for link in ctx.links:
-        if link.side != "slave":
+        if link.side != "slave" or link.end in defaults:
             continue
         masters = ctx.fabric_masters.get(link.fabric, [])
         if masters and all(rules.get((m, link.end)) == "-" for m in masters):

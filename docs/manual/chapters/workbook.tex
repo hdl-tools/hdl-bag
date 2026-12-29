@@ -806,7 +806,9 @@ the crossbar.
 The rules: both names must be connected ports (\ruleid{ACC-UNKNOWN-NAME}) on the same
 fabric (\ruleid{ACC-NOT-SAME-FABRIC}), and a pair may have one rule
 (\ruleid{ACC-DUPLICATE}). If every master of a fabric is blocked from a slave,
-\cmd{bag check} warns (\ruleid{ACC-UNREACHABLE-SLAVE}). It also warns when no read or
+\cmd{bag check} warns (\ruleid{ACC-UNREACHABLE-SLAVE}), unless the slave is a default
+slave: the misses of its masters still reach it, and it warns only if none does. It also
+warns when no read or
 write of any master gets into a slave for another reason: a write-only region that every
 master may only read, a slave behind a bridge that no master may use, a secure-only region
 whose masters all have PROT tied, or a region above every master's address range. The

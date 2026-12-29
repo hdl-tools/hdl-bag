@@ -1272,6 +1272,29 @@ def test_the_handshake_ordering_test_needs_an_access_that_is_not_refused(tmp_pat
     assert "axi_ports_take_every_handshake_ordering" not in applicable_tests(spec)
 
 
+def test_the_handshake_ordering_test_applies_where_only_misses_reach_a_port(
+    tmp_path: Path,
+) -> None:
+    """D138: the only master is denied its default slave s0, so only its misses reach s0. The
+    test body finds that way in (its probe addresses), so the test applies: the predicate
+    plans the same targets as the body (route_model.ordering_targets)."""
+    from hdl_bag.tests_gen import applicable_tests
+    from hdl_bag.tests_gen.route_model import ordering_targets
+
+    c = Cfg("orderbymiss", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 32, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "x", 0)
+    c.decode("m0", "default-slave", default="s0").option("m0", **AXI4_NA)
+    c.slave("s0", "AXI4", 32, 32, "D0").link("x", "s0", 0).option("s0", **AXI4_NA)
+    c.region("s0", "r0", 0x4000_0000, 0x1000)
+    c.access("m0", "s0", "-")
+    spec, findings = resolve_cfg(c, tmp_path)
+    assert findings == [] and spec is not None
+    assert [(t.master, t.slave, t.base) for t in ordering_targets(spec)[0]] == [("m0", "s0", 0)]
+    assert "axi_ports_take_every_handshake_ordering" in applicable_tests(spec)
+
+
 def test_a_single_byte_at_a_regions_last_byte_is_one_transfer(tmp_path: Path) -> None:
     """CI on #226: a byte written at a region's last byte is one transfer, so the bytes past the
     region a 4-byte access would cover never miss (single_bytes_reach_both_ends_of_every_region,

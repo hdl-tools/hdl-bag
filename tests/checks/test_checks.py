@@ -199,6 +199,21 @@ def _refused_misses() -> SpecData:
     return c.data
 
 
+def _denied_default_slave(width: int = 32) -> SpecData:
+    """D138: the only master on x is denied s0 by Access_Rules, but s0 is its default slave,
+    so its misses reach s0 (D32). With an address WIDTH that s0's region fills, there is no
+    miss, and nothing reaches s0."""
+    c = Cfg("missreach", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 32, width, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, width, "D0").link("m0", "x", 0)
+    c.decode("m0", "default-slave", default="s0").option("m0", **AXI4_NA)
+    c.slave("s0", "AXI4", 32, width, "D0").link("x", "s0", 0).option("s0", **AXI4_NA)
+    c.region("s0", "r0", 0x0, min(0x1000, 1 << width))
+    c.access("m0", "s0", "-")
+    return c.data
+
+
 def _split_through_lite() -> SpecData:
     """D133 (seed 202612080049): two 64-bit AXI4-Lite masters, bag_axi2ahb onto a 64-bit
     AHB-Lite bus, bag_ahb2axi onto a 32-bit AXI4-Lite bus, then bag_axi2apb onto a 32-bit APB3
@@ -583,6 +598,12 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
       "non-modifiable. Drive CACHE, or tie it to the default (AXI-SPLIT-REFUSED)",
       "Masters row 6: WRAP bursts from m1 to s0 get SLVERR: dw adapter x_dw_2_s0 cannot convert "
       "them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)"]),
+    # D138: a default slave its misses reach is reachable, Access_Rules or not.
+    ("ACC-UNREACHABLE-SLAVE-by-miss", _denied_default_slave(), []),
+    ("ACC-UNREACHABLE-SLAVE-no-miss", _denied_default_slave(12),
+     ["Topology row 6: no master can reach s0: no read or write gets in. Check the Access_Rules "
+      "and region access (RO, WO, secure only) on the way to it, the bridges, and the masters' "
+      "address widths (ACC-UNREACHABLE-SLAVE)"]),
     ("ACC-UNKNOWN-NAME", [("Access_Rules", 5, "Master", "dma9")],
      ["Access_Rules row 5: dma9 is not a connected master or bridge (ACC-UNKNOWN-NAME)"]),
     ("ACC-NOT-SAME-FABRIC", [("Access_Rules", 6, "Slave / bridge", "uart0")],
