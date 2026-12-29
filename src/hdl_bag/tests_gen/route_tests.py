@@ -22,8 +22,7 @@ import logging
 import os
 import random
 from collections import Counter
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +44,6 @@ from hdl_bag.refmodel import (
     probes,
     prot_tied,
     pslverr_tied,
-    reachable,
     route,
 )
 from hdl_bag.tests_gen import coverage
@@ -62,6 +60,7 @@ from hdl_bag.tests_gen.bfm import (
 )
 from hdl_bag.tests_gen.bfm_axi import ROUNDS, AxiPortMaster, AxiPortSlave, bus
 from hdl_bag.tests_gen.route_model import (
+    OrderingTarget,
     access_bytes,
     blocking_path,
     burst_addresses,
@@ -86,6 +85,7 @@ from hdl_bag.tests_gen.route_model import (
     midpoint_reads,
     narrow_apb_path,
     on_fabric_clock,
+    ordering_targets,
     plain_word,
     private_plans,
     pstrb_path,
@@ -1554,136 +1554,7 @@ async def axi_ports_take_every_handshake_ordering(dut: Any) -> None:
     assert not gaps(), gaps()
 
 
-def _axi_names(rows: Any) -> set[str]:
-    return {x.name for x in rows if x.protocol in AXI}
-
-
-@dataclass(frozen=True)
-class _Target:
-    slave: str
-    master: str
-    base: int
-    writes: bool
-    reads: bool
-    words: int  # the words from base the traffic uses, at most 12
-
-
-def _ordering_targets() -> tuple[list[_Target], dict[str, tuple[str, ...]]]:
-    """Traffic that reaches every AXI port, and the channels each must then have seen in every
-    order. A slave whose regions are all read-only cannot see AW or W, nor one all write-only
-    AR; a master that reaches nothing it can read back still has B or R. A port with no
-    traffic possible at all is an error: the test must not silently check less."""
-    slave_names = {s.name for s in SPEC.slaves}
-    width = {m.name: m.addr_width for m in SPEC.masters}
-    # Secure regions need a master that can say secure: not APB3, not PROT-tied (route knows).
-    able = {m.name for m in SPEC.masters if m.protocol != "APB3"}
-
-    def reach_at(master: str, base: int, slave: str, write: bool) -> int:
-        """How many of the 12 words from BASE reach SLAVE cleanly, in a row: a region may be
-        shorter than 12 words (seed 202612240003, 32 bytes)."""
-        for k in range(12):
-            if base + 4 * k >= 1 << width[master]:
-                return k
-            e = route(SPEC, master, base + 4 * k, write, False, {})
-            # A tied-off error (masked) still loses the word: the model stores nothing there.
-            if e.slave != slave or e.slave_error or e.hits_error_word or e.may_refuse:
-                return k
-        return 12
-
-    def target_at(base: int, slave: str, master: str, need: int) -> _Target | None:
-        w, r = reach_at(master, base, slave, True), reach_at(master, base, slave, False)
-        writes, reads = w >= need, r >= need
-        # Both directions use the same words, so a read checks the data written.
-        words = min(n for n, ok in ((w, writes), (r, reads)) if ok) if writes or reads else 0
-        return _Target(slave, master, base, writes, reads, words) if words else None
-
-    def target(r: Any, master: str, need: int) -> _Target | None:
-        if r.secure and master not in able:
-            return None
-        return target_at(r.base, r.slave, master, need)
-
-    def slave_ways(s: str, need: int) -> list[_Target]:
-        return [t for r in regions if r.slave == s for m in SPEC.masters
-                if (t := target(r, m.name, need)) is not None]  # fmt: skip
-
-    def probe_ways(s: str, need: int) -> list[_Target]:
-        return [t for a in probes(SPEC) for m in SPEC.masters
-                if (t := target_at(a, s, m.name, need)) is not None]  # fmt: skip
-
-    def master_ways(name: str, need: int) -> list[_Target]:
-        return [t for r in regions if (t := target(r, name, need)) is not None]
-
-    def master_probe_ways(name: str, need: int) -> list[_Target]:
-        return [t for a in probes(SPEC) for s in sorted(slave_names)
-                if (t := target_at(a, s, name, need)) is not None]  # fmt: skip
-
-    def fullest(port: str, *ways: Callable[[str, int], list[_Target]]) -> list[_Target]:
-        """Ways in with all 12 words if any of WAYS has them, else the ways with as many clean
-        words in a row as there are (a short region, seed 202612240003)."""
-        return next((t for need in (12, 1) for w in ways if (t := w(port, need))), [])
-
-    def best(options: list[_Target]) -> _Target:
-        """Both directions first, then the longest run (the first of equals, as before)."""
-        return max(options, key=lambda t: (t.writes and t.reads, t.writes, t.reads, t.words))
-
-    def partner(options: list[_Target], first: _Target) -> list[_Target]:
-        other = [t for t in options if t.writes != first.writes]
-        return [max(other, key=lambda t: t.words)] if other else []
-
-    regions = sorted((r for r in SPEC.memory_map if r.slave in slave_names),
-                     key=lambda r: (r.access != "RW", r.secure, r.base))  # fmt: skip
-
-    def refused_at(master: str, a: int, slave: str | None = None) -> bool:
-        """D104: a converter on the way refuses this master's words (to SLAVE, if given), so
-        no traffic is possible. probes() includes every region base."""
-        if a >= 1 << width[master]:
-            return False
-        outs = [route(SPEC, master, a, write, False, {}) for write in (True, False)]
-        return any(e.may_refuse and slave in (None, e.slave) for e in outs)
-
-    found: list[_Target] = []
-    pairs = reachable(SPEC)
-    # Slaves nothing reaches: bag check warns about these (D105).
-    shut = set(_axi_names(SPEC.slaves)) - {s for _, s in pairs}
-    for s in sorted(_axi_names(SPEC.slaves) - shut):
-        # A default slave can be reached only by misses (seed 202611220042: its own region is
-        # denied, D32): the route model's probe addresses come after its regions.
-        # No secure guard there: route() already makes an APB3 or PROT-tied master's access
-        # non-secure, so a probe into a secure-only region does not reach it.
-        options = fullest(s, slave_ways, probe_ways)
-        # Its region base refused, or a miss that reaches it (seed 202612260029, review of #267).
-        bases = [r.base for r in regions if r.slave == s]
-        if not options and any(refused_at(m.name, b) for b in bases for m in SPEC.masters):
-            continue
-        if not options and any(refused_at(m.name, a, s) for a in probes(SPEC)
-                               for m in SPEC.masters):  # fmt: skip
-            continue
-        assert options, f"AXI slave {s}: no master reaches it, so no ordering can be checked"
-        found.append(best(options))
-        # A read-only and a write-only way in together cover all three of its channels.
-        if not (found[-1].writes and found[-1].reads):
-            found += partner(options, found[-1])
-    # A master that reaches no slave has no B or R a model answers, as a slave nothing reaches
-    # has no AW, W or AR (D105; shrunk seed 202611250042).
-    # As for slaves, a master whose slave is its default slave may reach it only by misses,
-    # and a converter may refuse those (seed 202612260029: Access_Rules deny its region, and
-    # with AxCACHE tied to 0 a downsizer refuses every miss, D104).
-    for name in sorted(_axi_names(SPEC.masters) & {m for m, _ in pairs}):
-        options = fullest(name, master_ways, master_probe_ways)
-        if not options and any(refused_at(name, a) for a in probes(SPEC)):
-            continue
-        assert options, f"AXI master {name}: it reaches no slave, so no ordering can be checked"
-        if not any(t.master == name and t.writes and t.reads for t in found):
-            found.append(best(options))
-            if not (found[-1].writes and found[-1].reads):
-                found += partner(options, found[-1])
-    required: dict[str, tuple[str, ...]] = {}
-    for s in _axi_names(SPEC.slaves):
-        mine = [t for t in found if t.slave == s]
-        required[s] = (*(("aw", "w") if any(t.writes for t in mine) else ()),
-                       *(("ar",) if any(t.reads for t in mine) else ()))  # fmt: skip
-    for m in _axi_names(SPEC.masters):
-        mine = [t for t in found if t.master == m]
-        required[m] = (*(("b",) if any(t.writes for t in mine) else ()),
-                       *(("r",) if any(t.reads for t in mine) else ()))  # fmt: skip
-    return found, required
+def _ordering_targets() -> tuple[list[OrderingTarget], dict[str, tuple[str, ...]]]:
+    """route_model.ordering_targets for this design (D138: the applies predicate plans the
+    same)."""
+    return ordering_targets(SPEC)

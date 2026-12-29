@@ -14,8 +14,10 @@ from typing import Literal
 import pytest
 from dsl import (
     AHB_MASTER_NA,
+    AHB_SLAVE_NA,
     APB3_NA,
     APB4_NA,
+    AXI4_NA,
     AXIL_NA,
     SAMPLE_WRAP,
     Cfg,
@@ -178,6 +180,53 @@ def _split_before_tie(width: int = 64, tied: Literal["b2", "s0", "APB3"] = "b2",
     c.slave("s0", proto, width, 32, "D0").link("p", "s0", 0)
     c.option("s0", **{**na, **(tie if tied == "s0" else {})})
     c.region("s0", "regs", 0x4000_0000, 0x1000)
+    return c.data
+
+
+def _refused_misses() -> SpecData:
+    """D137 (seed 202612260029): Access_Rules deny the 128-bit AXI4 master m1 its only slave
+    s0, which is its default slave, so only misses reach it (D32); with CACHE tied to 0 the
+    128-to-64 downsizer before the AXI4-Lite slave refuses every one of them (D104)."""
+    c = Cfg("refusedmiss", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 128, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 128, 32, "D0").link("m0", "x", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.master("m1", "AXI4", 128, 32, "D0").link("m1", "x", 1)
+    c.decode("m1", "default-slave", default="s0").option("m1", **{**AXI4_NA, "cache": "tie-0"})
+    c.slave("s0", "AXI4-Lite", 64, 32, "D0").link("x", "s0", 0).option("s0", **AXIL_NA)
+    c.region("s0", "r0", 0x4000_0000, 0x1000)
+    c.access("m1", "s0", "-")
+    return c.data
+
+
+def _alias_off_page(proto: str) -> SpecData:
+    """D139: a 2 KB alias at 0x0 onto 0x1000_0800, another offset in its 4 KB page, on a
+    PROTO fabric. Refused on AXI4-Lite as on AXI4; AHB-Lite bursts stop at 1 KB."""
+    na = {"AXI4-Lite": (AXIL_NA, AXIL_NA), "AHB-Lite": (AHB_MASTER_NA, AHB_SLAVE_NA)}[proto]
+    c = Cfg("aliaspage", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", proto, 32, 32, "D0", "round-robin")
+    c.master("m0", proto, 32, 32, "D0").link("m0", "x", 0).option("m0", **na[0])
+    miss = "DECERR" if proto == "AXI4-Lite" else "HRESP_ERROR"
+    c.decode("m0", miss, alias=(0x0, 0x800, 0x1000_0800, "always"))
+    c.slave("s0", proto, 32, 32, "D0").link("x", "s0", 0).option("s0", **na[1])
+    c.region("s0", "r0", 0x1000_0000, 0x1000)
+    return c.data
+
+
+def _denied_default_slave(width: int = 32) -> SpecData:
+    """D138: the only master on x is denied s0 by Access_Rules, but s0 is its default slave,
+    so its misses reach s0 (D32). With an address WIDTH that s0's region fills, there is no
+    miss, and nothing reaches s0."""
+    c = Cfg("missreach", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 32, width, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, width, "D0").link("m0", "x", 0)
+    c.decode("m0", "default-slave", default="s0").option("m0", **AXI4_NA)
+    c.slave("s0", "AXI4", 32, width, "D0").link("x", "s0", 0).option("s0", **AXI4_NA)
+    c.region("s0", "r0", 0x0, min(0x1000, 1 << width))
+    c.access("m0", "s0", "-")
     return c.data
 
 
@@ -556,6 +605,21 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
       "clkrst0, gpio0, pmu0, spi0, timer0, uart0 get SLVERR where the converter must split them: "
       "CACHE is tied to 0 on cpu0, so they are non-modifiable. Drive CACHE, or tie it to the "
       "default (AXI-SPLIT-REFUSED)"]),
+    # D137: the misses to a default slave count, not only the region bases.
+    ("AXI-SPLIT-REFUSED-miss", _refused_misses(),
+     ["Masters row 5: WRAP bursts from m0 to s0 get SLVERR: dw adapter x_dw_2_s0 cannot convert "
+      "them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)",
+      "Masters row 6: bursts, and transfers wider than a converter on the way, from m1 to s0 "
+      "get SLVERR where the converter must split them: CACHE is tied to 0 on m1, so they are "
+      "non-modifiable. Drive CACHE, or tie it to the default (AXI-SPLIT-REFUSED)",
+      "Masters row 6: WRAP bursts from m1 to s0 get SLVERR: dw adapter x_dw_2_s0 cannot convert "
+      "them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)"]),
+    # D138: a default slave its misses reach is reachable, Access_Rules or not.
+    ("ACC-UNREACHABLE-SLAVE-by-miss", _denied_default_slave(), []),
+    ("ACC-UNREACHABLE-SLAVE-no-miss", _denied_default_slave(12),
+     ["Topology row 6: no master can reach s0: no read or write gets in. Check the Access_Rules "
+      "and region access (RO, WO, secure only) on the way to it, the bridges, and the masters' "
+      "address widths (ACC-UNREACHABLE-SLAVE)"]),
     ("ACC-UNKNOWN-NAME", [("Access_Rules", 5, "Master", "dma9")],
      ["Access_Rules row 5: dma9 is not a connected master or bridge (ACC-UNKNOWN-NAME)"]),
     ("ACC-NOT-SAME-FABRIC", [("Access_Rules", 6, "Slave / bridge", "uart0")],
@@ -635,6 +699,15 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
      ["Address_Decode row 5: alias size 0x0003_0000 must be a power of 2 with base and target aligned to it (DEC-ALIAS-SIZE)"]),
     ("DEC-ALIAS-TARGET", [("Address_Decode", 5, "Alias maps to (hex)", "0x2000_0000")],
      ["Address_Decode row 5: alias target 0x2000_0000..0x2003_FFFF is not inside one region on main_xbar (DEC-ALIAS-TARGET)"]),
+    # D139 (nightly seed 202612290023): a 2 KB alias that moves its page offset by 0x800.
+    ("DEC-ALIAS-PAGE", [("Address_Decode", 5, "Alias size (hex)", "0x0000_0800"),
+                        ("Address_Decode", 5, "Alias maps to (hex)", "0x1000_0800")],
+     ["Address_Decode row 5: alias 0x0000_0000..0x0000_07FF maps to 0x1000_0800, another offset in its 4 KB page, on AXI fabric main_xbar: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)"]),
+    ("DEC-ALIAS-PAGE-same-offset", [("Address_Decode", 5, "Alias size (hex)", "0x0000_0800"),
+                                    ("Address_Decode", 5, "Alias maps to (hex)", "0x1000_1000")], []),
+    ("DEC-ALIAS-PAGE-axi4-lite", _alias_off_page("AXI4-Lite"),
+     ["Address_Decode row 5: alias 0x0000_0000..0x0000_07FF maps to 0x1000_0800, another offset in its 4 KB page, on AXI fabric x: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)"]),
+    ("DEC-ALIAS-PAGE-ahb", _alias_off_page("AHB-Lite"), []),
     ("DEC-ALIAS-OVERLAP", [("Address_Decode", 5, "Alias base (hex)", "0x8000_0000")],
      ["Address_Decode row 5: alias 0x8000_0000..0x8003_FFFF overlaps ddr0 mem on main_xbar (DEC-ALIAS-OVERLAP)"]),
     ("DEC-ALIAS-ENABLE", [("Address_Decode", 5, "Alias enable", "remap_i")],

@@ -18,7 +18,6 @@ from hdl_bag.gen.render import header
 from hdl_bag.ir.model import Spec
 from hdl_bag.naming import flat_signal_name
 from hdl_bag.protocols import PROTO_TOKEN, Protocol
-from hdl_bag.refmodel import route
 from hdl_bag.tests_gen.route_model import (
     blocking_path,
     burst_path,
@@ -30,6 +29,7 @@ from hdl_bag.tests_gen.route_model import (
     forced_resp_paths,
     midpoint_path,
     narrow_apb_path,
+    ordering_targets,
     plain_word,
     private_plans,
     pstrb_path,
@@ -48,23 +48,12 @@ def _unaligned_path(spec: Spec) -> bool:
 
 
 def _ordering_ports(spec: Spec) -> bool:
-    """An AXI master that reaches a slave, or an AXI slave something reaches, with an access
-    at a region's base that is neither refused (D104) nor an error: what the handshake-ordering
-    test plans traffic from (route_tests._ordering_targets; review of #218)."""
-    axi = {x.name for x in spec.masters if x.protocol in _AXI}
-    axi |= {x.name for x in spec.slaves if x.protocol in _AXI}
-    for m in spec.masters:
-        for r in spec.memory_map:
-            if r.base >= 1 << m.addr_width:
-                continue
-            for write in (True, False):
-                o = route(spec, m.name, r.base, write, False, {})
-                usable = o.slave is not None and not (
-                    o.may_refuse or o.slave_error or o.hits_error_word or o.miss
-                )
-                if usable and (m.name in axi or o.slave in axi):
-                    return True
-    return False
+    """The handshake-ordering test plans traffic to some AXI port: the same planner as its body
+    (ordering_targets, D138), so misses to a default slave count as they do there."""
+    try:
+        return bool(ordering_targets(spec)[0])
+    except AssertionError:  # a port the body cannot reach: generate it, so the failure shows
+        return True
 
 
 def _split_path(spec: Spec) -> bool:

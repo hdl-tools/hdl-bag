@@ -293,8 +293,12 @@ def check_access_rules(ctx: Context) -> None:
         seen[m, s] = row.row
 
     rules = access_rules(ctx)
+    # D138: misses reach a default slave whatever Access_Rules say (D32), so whether one does is
+    # check_unreachable_slaves' call, on the routes.
+    defaults = {str(r["Default slave"].value) for r in ctx.raw.address_decode
+                if str(r["Miss response"].value) == "default-slave"}  # fmt: skip
     for link in ctx.links:
-        if link.side != "slave":
+        if link.side != "slave" or link.end in defaults:
             continue
         masters = ctx.fabric_masters.get(link.fabric, [])
         if masters and all(rules.get((m, link.end)) == "-" for m in masters):
@@ -385,6 +389,11 @@ def check_address_decode(ctx: Context, regions: list[Region]) -> None:
                        f"alias size {_hex(a_size)} must be a power of 2 with base and target aligned to it")  # fmt: skip
             continue
         end = a_base + a_size - 1
+        # D139 (nightly seed 202612290023): the fabric translates a burst's start only, so a
+        # burst that runs on past an alias that moves its 4 KB page offset can cross 4 KB.
+        if proto in AXI_FAMILY and (a_base - a_to) % 4096:
+            ctx.report("DEC-ALIAS-PAGE", alias["Alias maps to (hex)"],
+                       f"alias {_hex(a_base)}..{_hex(end)} maps to {_hex(a_to)}, another offset in its 4 KB page, on AXI fabric {fabric}: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page")  # fmt: skip
         if a_size < 1024 and proto == "AHB-Lite":  # as for a region (review of #223)
             ctx.report("MM-SMALL-AHB", alias["Alias size (hex)"],
                        f"alias {_hex(a_base)}..{_hex(end)} is smaller than 1 KB on AHB-Lite fabric {fabric}: an AHB burst may run on into the next region")  # fmt: skip

@@ -51,7 +51,7 @@ flowchart LR
 
 | Works today | Not yet |
 |---|---|
-| Spec workbook template, reader and 104 validation checks | Two consecutive green nightly weeks, and the Phase 5 report |
+| Spec workbook template, reader and 105 validation checks | Two consecutive green nightly weeks, and the Phase 5 report |
 | Canonical YAML IR, byte-identical across runs | An RTL manual (after Phase 5) |
 | `bag regress`: random configurations through check, generate, lint, compile, the generated tests and formal | |
 | Nightly regression workflow, and `bag shrink` to reduce a failing spec (checked against real formal tools) | |

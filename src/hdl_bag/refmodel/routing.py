@@ -489,14 +489,16 @@ def _may_refuse(spec: Spec, master: str, bridges: tuple[str, ...], slave: str) -
 
 def cache_tie_refusals(spec: Spec) -> dict[tuple[str, tuple[str, ...]], list[str]]:
     """{(master, the ports with CACHE tied to 0 on its way): the slaves it reaches where a
-    converter can refuse its accesses (D104)}, over every region's base, both ways."""
+    converter can refuse its accesses (D104)}, over the probe addresses (every region's base,
+    and the misses a default slave answers, D137), both ways."""
     out: dict[tuple[str, tuple[str, ...]], set[str]] = {}
+    addresses = probes(spec)
     for m in spec.masters:
-        for r in spec.memory_map:
-            if r.base >= 1 << m.addr_width:
+        for a in addresses:
+            if a >= 1 << m.addr_width:
                 continue
             for write in (True, False):
-                e = route(spec, m.name, r.base, write, False, {})
+                e = route(spec, m.name, a, write, False, {})
                 tied = tuple(
                     p for p in (m.name, *e.bridges) if _option(spec, p, "cache") == "tie-0"
                 )

@@ -7,19 +7,24 @@ All notable changes to hdl-bag are recorded here. The format follows
 ## [Unreleased]
 
 **Upgrading from 1.0.0:** a workbook that 1.0.0 accepted can now fail `bag check` and
-`bag generate`. Four new rules are errors (`FAB-APB3-SPLIT`, `PORTOPT-PSTRB-SPLIT`,
-`MM-SMALL-AHB`, `BRIDGE-WINDOW-RANGE`), and `WRAP-FILE-HEADER` refuses a File header outside the workbook's folder.
+`bag generate`. Five new rules are errors (`FAB-APB3-SPLIT`, `PORTOPT-PSTRB-SPLIT`,
+`MM-SMALL-AHB`, `BRIDGE-WINDOW-RANGE`, `DEC-ALIAS-PAGE`), and `WRAP-FILE-HEADER` refuses a File header outside the workbook's folder.
 The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-WORD`).
 
 ### Added
 
 - New `bag check` rules:
+  - `DEC-ALIAS-PAGE` (error): on an AXI4 or AXI4-Lite fabric, an alias whose base and target
+    sit at different offsets in a 4 KB page. The fabric translates only the start of a
+    burst, so a burst that runs on past the alias could cross 4 KB once translated (illegal
+    AXI). An alias of 4 KB or more is never refused.
   - `FAB-APB3-SPLIT` (error): writes reach an APB3 bus split into narrower writes, either by
     a bus narrower than its word and than the master, or by a `bag_axi2ahb` fed by AXI4-Lite
     whose beat is wider than the word (byte writes). APB3 has no PSTRB, so each one stores
     the whole word, and even full-word writes are corrupted.
   - `AXI-SPLIT-REFUSED` (warning): a master or bridge has CACHE tied to 0, so the AXI4 to
     AXI4-Lite converter on its way answers SLVERR to bursts and to transfers it must split.
+    It also covers the misses a default slave answers.
   - `PORTOPT-PSTRB-WORD` (warning): PSTRB is tied on an APB4 port wider than 8 bits. Tied to
     the default, a write of part of a word overwrites the rest of it; tied to 0, no write
     stores anything.
@@ -42,6 +47,10 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
   another reason: a write-only region that every master may only read, a slave behind a
   bridge that no master may use, a secure-only region whose masters all have PROT tied, or a
   region above every master's address range. The generated tests leave such a slave out.
+- `ACC-UNREACHABLE-SLAVE` no longer warns about a default slave that Access_Rules deny to
+  every master: their misses still reach it. It warns only if no miss does.
+- The handshake-ordering test is generated wherever it finds traffic to plan, misses to a
+  default slave included; it used to look only at region base addresses.
 - `WRAP-FILE-HEADER` refuses a File header path outside the workbook's folder: an absolute
   path, or one that climbs out with `..`.
 - `bag lint`, `bag sim` and `bag flow` refuse a file-list entry or include directory that
