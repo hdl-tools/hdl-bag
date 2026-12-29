@@ -24,6 +24,7 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
     the whole word, and even full-word writes are corrupted.
   - `AXI-SPLIT-REFUSED` (warning): a master or bridge has CACHE tied to 0, so the AXI4 to
     AXI4-Lite converter on its way answers SLVERR to bursts and to transfers it must split.
+    It also covers the misses a default slave answers.
   - `PORTOPT-PSTRB-WORD` (warning): PSTRB is tied on an APB4 port wider than 8 bits. Tied to
     the default, a write of part of a word overwrites the rest of it; tied to 0, no write
     stores anything.

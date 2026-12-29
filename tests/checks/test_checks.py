@@ -16,6 +16,7 @@ from dsl import (
     AHB_MASTER_NA,
     APB3_NA,
     APB4_NA,
+    AXI4_NA,
     AXIL_NA,
     SAMPLE_WRAP,
     Cfg,
@@ -178,6 +179,23 @@ def _split_before_tie(width: int = 64, tied: Literal["b2", "s0", "APB3"] = "b2",
     c.slave("s0", proto, width, 32, "D0").link("p", "s0", 0)
     c.option("s0", **{**na, **(tie if tied == "s0" else {})})
     c.region("s0", "regs", 0x4000_0000, 0x1000)
+    return c.data
+
+
+def _refused_misses() -> SpecData:
+    """D137 (seed 202612260029): Access_Rules deny the 128-bit AXI4 master m1 its only slave
+    s0, which is its default slave, so only misses reach it (D32); with CACHE tied to 0 the
+    128-to-64 downsizer before the AXI4-Lite slave refuses every one of them (D104)."""
+    c = Cfg("refusedmiss", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", "AXI4", 128, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 128, 32, "D0").link("m0", "x", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.master("m1", "AXI4", 128, 32, "D0").link("m1", "x", 1)
+    c.decode("m1", "default-slave", default="s0").option("m1", **{**AXI4_NA, "cache": "tie-0"})
+    c.slave("s0", "AXI4-Lite", 64, 32, "D0").link("x", "s0", 0).option("s0", **AXIL_NA)
+    c.region("s0", "r0", 0x4000_0000, 0x1000)
+    c.access("m1", "s0", "-")
     return c.data
 
 
@@ -556,6 +574,15 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
       "clkrst0, gpio0, pmu0, spi0, timer0, uart0 get SLVERR where the converter must split them: "
       "CACHE is tied to 0 on cpu0, so they are non-modifiable. Drive CACHE, or tie it to the "
       "default (AXI-SPLIT-REFUSED)"]),
+    # D137: the misses to a default slave count, not only the region bases.
+    ("AXI-SPLIT-REFUSED-miss", _refused_misses(),
+     ["Masters row 5: WRAP bursts from m0 to s0 get SLVERR: dw adapter x_dw_2_s0 cannot convert "
+      "them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)",
+      "Masters row 6: bursts, and transfers wider than a converter on the way, from m1 to s0 "
+      "get SLVERR where the converter must split them: CACHE is tied to 0 on m1, so they are "
+      "non-modifiable. Drive CACHE, or tie it to the default (AXI-SPLIT-REFUSED)",
+      "Masters row 6: WRAP bursts from m1 to s0 get SLVERR: dw adapter x_dw_2_s0 cannot convert "
+      "them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)"]),
     ("ACC-UNKNOWN-NAME", [("Access_Rules", 5, "Master", "dma9")],
      ["Access_Rules row 5: dma9 is not a connected master or bridge (ACC-UNKNOWN-NAME)"]),
     ("ACC-NOT-SAME-FABRIC", [("Access_Rules", 6, "Slave / bridge", "uart0")],

@@ -1018,7 +1018,9 @@ behind such a \code{bag_axi2ahb}, whose beat is wider than the bus: its byte wri
 store the whole word.
 A CACHE tied to 0 on an AXI4 master or bridge makes every access non-modifiable; where an
 AXI4 to AXI4-Lite converter on the way must split one, it answers SLVERR, and
-\cmd{bag check} warns (\ruleid{AXI-SPLIT-REFUSED}).
+\cmd{bag check} warns (\ruleid{AXI-SPLIT-REFUSED}). That includes the misses a default
+slave answers: a master whose Access\_Rules deny its default slave reaches it only by
+misses, and with CACHE tied to 0 each of them may be refused.
 
 \section{User\_Ports}
 \label{sec:wb-user-ports}
