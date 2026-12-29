@@ -99,6 +99,7 @@ RULES: Final[dict[str, Severity]] = {
     "DEC-MISS-RESP": E,
     "DEC-DEFAULT-SLAVE": E,
     "DEC-ALIAS-SIZE": E,
+    "DEC-ALIAS-PAGE": E,
     "DEC-ALIAS-TARGET": E,
     "DEC-ALIAS-OVERLAP": E,
     "DEC-ALIAS-ENABLE": E,

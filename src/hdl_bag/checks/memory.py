@@ -385,6 +385,11 @@ def check_address_decode(ctx: Context, regions: list[Region]) -> None:
                        f"alias size {_hex(a_size)} must be a power of 2 with base and target aligned to it")  # fmt: skip
             continue
         end = a_base + a_size - 1
+        # D139 (nightly seed 202612290023): the fabric translates a burst's start only, so a
+        # burst that runs on past an alias that moves its 4 KB page offset can cross 4 KB.
+        if proto in AXI_FAMILY and (a_base - a_to) % 4096:
+            ctx.report("DEC-ALIAS-PAGE", alias["Alias maps to (hex)"],
+                       f"alias {_hex(a_base)}..{_hex(end)} maps to {_hex(a_to)}, another offset in its 4 KB page, on AXI fabric {fabric}: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page")  # fmt: skip
         if a_size < 1024 and proto == "AHB-Lite":  # as for a region (review of #223)
             ctx.report("MM-SMALL-AHB", alias["Alias size (hex)"],
                        f"alias {_hex(a_base)}..{_hex(end)} is smaller than 1 KB on AHB-Lite fabric {fabric}: an AHB burst may run on into the next region")  # fmt: skip

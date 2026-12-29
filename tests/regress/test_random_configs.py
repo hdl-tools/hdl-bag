@@ -52,6 +52,12 @@ def test_the_draw_does_not_depend_on_the_hash_seed() -> None:
     assert len(outs) == 1
 
 
+def test_an_alias_onto_an_axi_region_keeps_its_4kb_page_offset(tmp_path: Path) -> None:
+    """Nightly seed 202612290023 drew a 256-byte alias at 0x0 onto a region 0x800 into its
+    4 KB page, which DEC-ALIAS-PAGE refuses (D139): the generator drops such an alias."""
+    assert _errors(202612290023, tmp_path) == []
+
+
 @pytest.mark.parametrize("seed", SEEDS)
 def test_a_drawn_config_checks_resolves_and_generates(tmp_path: Path, seed: int) -> None:
     """bag check gives no error (warnings are fine, D49), and the IR resolves, generates and

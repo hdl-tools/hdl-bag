@@ -635,6 +635,12 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
      ["Address_Decode row 5: alias size 0x0003_0000 must be a power of 2 with base and target aligned to it (DEC-ALIAS-SIZE)"]),
     ("DEC-ALIAS-TARGET", [("Address_Decode", 5, "Alias maps to (hex)", "0x2000_0000")],
      ["Address_Decode row 5: alias target 0x2000_0000..0x2003_FFFF is not inside one region on main_xbar (DEC-ALIAS-TARGET)"]),
+    # D139 (nightly seed 202612290023): a 2 KB alias that moves its page offset by 0x800.
+    ("DEC-ALIAS-PAGE", [("Address_Decode", 5, "Alias size (hex)", "0x0000_0800"),
+                        ("Address_Decode", 5, "Alias maps to (hex)", "0x1000_0800")],
+     ["Address_Decode row 5: alias 0x0000_0000..0x0000_07FF maps to 0x1000_0800, another offset in its 4 KB page, on AXI fabric main_xbar: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)"]),
+    ("DEC-ALIAS-PAGE-same-offset", [("Address_Decode", 5, "Alias size (hex)", "0x0000_0800"),
+                                    ("Address_Decode", 5, "Alias maps to (hex)", "0x1000_1000")], []),
     ("DEC-ALIAS-OVERLAP", [("Address_Decode", 5, "Alias base (hex)", "0x8000_0000")],
      ["Address_Decode row 5: alias 0x8000_0000..0x8003_FFFF overlaps ddr0 mem on main_xbar (DEC-ALIAS-OVERLAP)"]),
     ("DEC-ALIAS-ENABLE", [("Address_Decode", 5, "Alias enable", "remap_i")],

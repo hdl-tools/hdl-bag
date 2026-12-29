@@ -475,7 +475,9 @@ def _decode(d: _Draw) -> None:
                 size = 1 << (min(4 * KB, room).bit_length() - 1)
                 while at % size:
                     size >>= 1
-                if size >= ALIAS_FLOOR:
+                # The alias sits at 0x0, so on AXI its target must start a 4 KB page
+                # (DEC-ALIAS-PAGE, D139); the draws stay the same, so other seeds do too.
+                if size >= ALIAS_FLOOR and not (fab.proto in AXI and at % (4 * KB)):
                     alias = (0x0000_0000, size, at, pin)  # below every block
                     if pin != "always":
                         pins.append(pin)

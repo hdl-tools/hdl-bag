@@ -859,6 +859,10 @@ The rules for each region:
 \item On an AXI4 or AXI4-Lite fabric, a region smaller than 4~KB gives a warning
   (\ruleid{MM-SMALL-AXI}): AXI bursts must not cross a 4~KB boundary, and small regions
   make that easy to break.
+\item On an AXI4 or AXI4-Lite fabric, an alias whose base and target sit at different
+  offsets in a 4~KB page is an error (\ruleid{DEC-ALIAS-PAGE}). The fabric translates only
+  the start of a burst, so a burst that runs on past the alias would cross a 4~KB boundary
+  once translated. An alias of 4~KB or more never moves the offset.
 \item On an AHB-Lite fabric, a region or an alias smaller than 1~KB is an error
   (\ruleid{MM-SMALL-AHB}). AHB bursts stop only at a 1~KB boundary, so a burst could run on
   from a small region into the next one, whose target would then see a SEQ transfer with no
