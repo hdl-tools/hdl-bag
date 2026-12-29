@@ -14,6 +14,7 @@ from typing import Literal
 import pytest
 from dsl import (
     AHB_MASTER_NA,
+    AHB_SLAVE_NA,
     APB3_NA,
     APB4_NA,
     AXI4_NA,
@@ -196,6 +197,21 @@ def _refused_misses() -> SpecData:
     c.slave("s0", "AXI4-Lite", 64, 32, "D0").link("x", "s0", 0).option("s0", **AXIL_NA)
     c.region("s0", "r0", 0x4000_0000, 0x1000)
     c.access("m1", "s0", "-")
+    return c.data
+
+
+def _alias_off_page(proto: str) -> SpecData:
+    """D139: a 2 KB alias at 0x0 onto 0x1000_0800, another offset in its 4 KB page, on a
+    PROTO fabric. Refused on AXI4-Lite as on AXI4; AHB-Lite bursts stop at 1 KB."""
+    na = {"AXI4-Lite": (AXIL_NA, AXIL_NA), "AHB-Lite": (AHB_MASTER_NA, AHB_SLAVE_NA)}[proto]
+    c = Cfg("aliaspage", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("x", proto, 32, 32, "D0", "round-robin")
+    c.master("m0", proto, 32, 32, "D0").link("m0", "x", 0).option("m0", **na[0])
+    miss = "DECERR" if proto == "AXI4-Lite" else "HRESP_ERROR"
+    c.decode("m0", miss, alias=(0x0, 0x800, 0x1000_0800, "always"))
+    c.slave("s0", proto, 32, 32, "D0").link("x", "s0", 0).option("s0", **na[1])
+    c.region("s0", "r0", 0x1000_0000, 0x1000)
     return c.data
 
 
@@ -689,6 +705,9 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
      ["Address_Decode row 5: alias 0x0000_0000..0x0000_07FF maps to 0x1000_0800, another offset in its 4 KB page, on AXI fabric main_xbar: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)"]),
     ("DEC-ALIAS-PAGE-same-offset", [("Address_Decode", 5, "Alias size (hex)", "0x0000_0800"),
                                     ("Address_Decode", 5, "Alias maps to (hex)", "0x1000_1000")], []),
+    ("DEC-ALIAS-PAGE-axi4-lite", _alias_off_page("AXI4-Lite"),
+     ["Address_Decode row 5: alias 0x0000_0000..0x0000_07FF maps to 0x1000_0800, another offset in its 4 KB page, on AXI fabric x: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)"]),
+    ("DEC-ALIAS-PAGE-ahb", _alias_off_page("AHB-Lite"), []),
     ("DEC-ALIAS-OVERLAP", [("Address_Decode", 5, "Alias base (hex)", "0x8000_0000")],
      ["Address_Decode row 5: alias 0x8000_0000..0x8003_FFFF overlaps ddr0 mem on main_xbar (DEC-ALIAS-OVERLAP)"]),
     ("DEC-ALIAS-ENABLE", [("Address_Decode", 5, "Alias enable", "remap_i")],

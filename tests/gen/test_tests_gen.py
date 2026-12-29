@@ -1295,6 +1295,21 @@ def test_the_handshake_ordering_test_applies_where_only_misses_reach_a_port(
     assert "axi_ports_take_every_handshake_ordering" in applicable_tests(spec)
 
 
+def test_the_handshake_ordering_test_is_generated_where_its_planner_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D138: a port the planner cannot reach is an assertion in the test body; the predicate
+    still generates the test, so the failure shows in sim rather than the test vanishing."""
+
+    def fails(spec: Spec) -> None:
+        raise AssertionError("AXI slave s0: no master reaches it")
+
+    spec, findings = resolve_cfg(_tied_cache("tie-0"), tmp_path)
+    assert findings == [] and spec is not None
+    monkeypatch.setattr(hdl_bag.tests_gen, "ordering_targets", fails)
+    assert "axi_ports_take_every_handshake_ordering" in hdl_bag.tests_gen.applicable_tests(spec)
+
+
 def test_a_single_byte_at_a_regions_last_byte_is_one_transfer(tmp_path: Path) -> None:
     """CI on #226: a byte written at a region's last byte is one transfer, so the bytes past the
     region a 4-byte access would cover never miss (single_bytes_reach_both_ends_of_every_region,
