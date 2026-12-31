@@ -72,6 +72,9 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
 
 ### Fixed
 
+- The manual's table of checks showed another rule's message as the example for
+  `ACC-UNREACHABLE-SLAVE`, `FAB-ID-GROWTH` and `MM-NOT-CONNECTED`; each row now shows its
+  own rule's message.
 - The manual now states how many transactions an AXI4 crossbar or shared bus lets a
   master have in flight: while any one of its IDs holds the most it may (2^k - 1, the
   first such number at or above Max mst trans: 1, 3, 7, 15, ...), every ID of that master

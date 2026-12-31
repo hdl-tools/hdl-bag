@@ -2,7 +2,7 @@
 \checkrule{ACC-DUPLICATE}{error}{Access\_Rules row 9: rule dbg0 -> ddr0 repeats row 6 (ACC-DUPLICATE)}
 \checkrule{ACC-NOT-SAME-FABRIC}{error}{Access\_Rules row 6: dbg0 is on main\_xbar but uart0 is on periph\_apb (ACC-NOT-SAME-FABRIC)}
 \checkrule{ACC-UNKNOWN-NAME}{error}{Access\_Rules row 5: dma9 is not a connected master or bridge (ACC-UNKNOWN-NAME)}
-\checkrule{ACC-UNREACHABLE-SLAVE}{warning}{Masters row 5: WRAP bursts from cpu0 to br\_main2cfg, br\_main2per, sram0 get SLVERR: dw adapter cpu0\_dw\_2\_main\_xbar cannot convert them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)}
+\checkrule{ACC-UNREACHABLE-SLAVE}{warning}{Topology row 9: no master on main\_xbar can reach ddr0 (ACC-UNREACHABLE-SLAVE)}
 \checkrule{AXI-SPLIT-REFUSED}{warning}{Masters row 5: bursts, and transfers wider than a converter on the way, from cpu0 to clkrst0, gpio0, pmu0, spi0, timer0, uart0 get SLVERR where the converter must split them: CACHE is tied to 0 on cpu0, so they are non-modifiable. Drive CACHE, or tie it to the default (AXI-SPLIT-REFUSED)}
 \checkrule{AXI-WRAP-REFUSED}{warning}{Masters row 5: WRAP bursts from cpu0 to br\_main2cfg, br\_main2per, ddr0, sram0 get SLVERR: dw adapter cpu0\_dw\_2\_main\_xbar cannot convert them. Send INCR bursts on this path, or keep it at one width and protocol (AXI-WRAP-REFUSED)}
 \checkrule{BRIDGE-FIFO-IGNORED}{warning}{Bridges row 7: bag\_ahb2axi handles one transfer at a time and ignores FIFO depth 2 (BRIDGE-FIFO-IGNORED)}
@@ -30,7 +30,7 @@
 \checkrule{FAB-ARBITRATION}{error}{Fabrics row 7: round-robin is not supported by bag\_apb\_mux (single-master) (FAB-ARBITRATION)}
 \checkrule{FAB-EMPTY-SIDE}{error}{Fabrics row 10: fabric spare\_apb has no master ports in Topology (FAB-EMPTY-SIDE)}
 \checkrule{FAB-GUARD-ID-WIDTH}{warning}{Fabrics row 5: master-side ID width of main\_xbar is 9 bits (> 8): each master port's guard keeps 512 in-flight counters per channel, one per ID (D65); narrow the master IDs if that area matters (FAB-GUARD-ID-WIDTH)}
-\checkrule{FAB-ID-GROWTH}{warning}{Fabrics row 5: master-side ID width of main\_xbar is 16 bits (> 8): each master port's guard keeps 65536 in-flight counters per channel, one per ID (D65); narrow the master IDs if that area matters (FAB-GUARD-ID-WIDTH)}
+\checkrule{FAB-ID-GROWTH}{warning}{Fabrics row 5: slave-side ID width of main\_xbar is 18 bits (> 16) (FAB-ID-GROWTH)}
 \checkrule{FAB-NA-SETTING}{warning}{Fabrics row 7: Latency mode 'CUT\_ALL\_AX' does not apply outside a crossbar; set n/a (FAB-NA-SETTING)}
 \checkrule{FAB-NONE}{error}{Fabrics: the spec lists no fabric, so there is no bus to generate. Add a row for each fabric (FAB-NONE)}
 \checkrule{FAB-SINGLE-MASTER}{error}{Fabrics row 7: periph\_apb has 2 master ports but Arbitration is single-master (FAB-SINGLE-MASTER)}
@@ -47,7 +47,7 @@
 \checkrule{HIER-UNKNOWN-SUBWRAPPER}{error}{Hierarchy row 16: nowhere is not defined in the Sub-wrapper table (HIER-UNKNOWN-SUBWRAPPER)}
 \checkrule{MM-ADDR-RANGE}{error}{Memory\_Map row 11: size 0x0000\_2000 exceeds the 12-bit address space of uart0 (MM-ADDR-RANGE)}
 \checkrule{MM-MISALIGNED}{error}{Memory\_Map row 20: base 0x5000\_1800 is not aligned to size 0x0000\_1000 (MM-MISALIGNED)}
-\checkrule{MM-NOT-CONNECTED}{error}{Slaves row 16: slave spare0 has no Topology link (TOPO-NOT-CONNECTED)}
+\checkrule{MM-NOT-CONNECTED}{error}{Memory\_Map row 21: spare0 has no Topology link as a Destination (MM-NOT-CONNECTED)}
 \checkrule{MM-OVERLAP}{error}{Memory\_Map row 12: gpio0 0x4000\_0000..0x4000\_0FFF overlaps uart0 (Memory\_Map row 11) on periph\_apb (MM-OVERLAP)}
 \checkrule{MM-PATH-NO-REGION}{warning}{Slaves row 13: slave rtc0 has no region in Memory\_Map (MM-PATH-NO-REGION)}
 \checkrule{MM-REGION-WORD}{warning}{Memory\_Map row 11: uart0 region regs (0x0000\_0002) is smaller than its 32-bit data word: every word access to it spills past the region. Make it at least 0x0000\_0004 (MM-REGION-WORD)}
