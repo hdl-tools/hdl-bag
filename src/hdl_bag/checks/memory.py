@@ -409,9 +409,16 @@ def check_address_decode(ctx: Context, regions: list[Region]) -> None:
         # D144 (D143): the fabric decodes offsets from the window base, so an alias below it
         # has no encoding; a default-slave bridge still carries misses there.
         offset = _window_offset(ctx, fabric)
+        frow = ctx.fabric_row(fabric)
+        f_addr = ctx.integer(frow["Addr width (bits)"], minimum=1) if frow else None
         if a_base < offset and not _mixed(ctx, fabric):
             ctx.report("DEC-ALIAS-WINDOW", alias["Alias base (hex)"],
-                       f"alias {_hex(a_base)}..{_hex(end)} is below the window base {_hex(offset)} that {fabric} decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error instead. Move the alias to or above {_hex(offset)}")  # fmt: skip
+                       f"alias {_hex(a_base)}..{_hex(end)} is below the window base {_hex(offset)} that {fabric} decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error, or the default slave of {fabric}, instead. Move the alias to or above {_hex(offset)}")  # fmt: skip
+        # As a region's (MM-ADDR-RANGE): past the address width, bag generate refused it (D98).
+        elif isinstance(f_addr, int) and end - offset >= 1 << f_addr and not _mixed(ctx, fabric):
+            where = f" (offsets from {_hex(offset)})" if offset else ""
+            ctx.report("DEC-ALIAS-WINDOW", alias["Alias base (hex)"],
+                       f"alias {_hex(a_base)}..{_hex(end)} exceeds the {f_addr}-bit address space of {fabric}{where}, so bag generate could not encode it. Move the alias below {_hex(offset + (1 << f_addr))}")  # fmt: skip
         # D139 (nightly seed 202612290023): the fabric translates a burst's start only, so a
         # burst that runs on past an alias that moves its 4 KB page offset can cross 4 KB.
         if proto in AXI_FAMILY and (a_base - a_to) % 4096:

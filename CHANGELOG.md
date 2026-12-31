@@ -24,7 +24,9 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
   - `DEC-ALIAS-WINDOW` (error): an alias below the window base of the bridge with
     Pass-through address N its fabric decodes from. The generator left such an alias out, so
     when that bridge was its upstream fabric's default slave, a miss sent to the alias got
-    DECERR instead of reaching its target.
+    an error (or the downstream fabric's default slave) instead of reaching its target. The
+    rule also refuses an alias past the fabric's address width (offsets from the window
+    base), which `bag generate` refused.
   - `FAB-APB3-SPLIT` (error): writes reach an APB3 bus split into narrower writes, either by
     a bus narrower than its word and than the master, or by a `bag_axi2ahb` fed by AXI4-Lite
     whose beat is wider than the word (byte writes). APB3 has no PSTRB, so each one stores

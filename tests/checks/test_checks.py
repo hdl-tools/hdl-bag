@@ -235,23 +235,24 @@ def _window_off_region(window: int = 0x2000_1000) -> SpecData:
     return c.data
 
 
-def _alias_below_window(alias_base: int = 0x2000_0000) -> SpecData:
-    """D143/D144: bag_axi2axil b2 (Pass-through address N, window 0x2000_4000) is m0's
-    default slave, so m0's misses cross it; on l, b2's alias at ALIAS_BASE maps 8 KB onto
-    s2. The fabric decodes offsets from the window base, so an alias below it cannot be
-    encoded and the generator left it out (sim: DECERR where the model reaches s2)."""
+def _alias_below_window(alias_base: int = 0x2000_2000, width: int = 32) -> SpecData:
+    """D143/D144: bag_axi2axil b2 (Pass-through address N, window 0x2000_4000 + 16 KB) is
+    m0's default slave, so m0's misses cross it; on l (WIDTH-bit addresses), b2's alias at
+    ALIAS_BASE maps 8 KB onto s2 at 0x2000_6000. The fabric decodes offsets from the window
+    base, so an alias below it cannot be encoded and the generator left it out (sim: DECERR
+    where the model reaches s2); one past WIDTH bits made bag generate fail (review of #271)."""
     c = Cfg("aliaswin", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")
     c.fabric("a", "AXI4", 32, 32, "D0", "round-robin")
     c.master("m0", "AXI4", 32, 32, "D0").link("m0", "a", 0)
     c.decode("m0", "default-slave", default="b2").option("m0", **AXI4_NA)
-    c.fabric("l", "AXI4-Lite", 32, 32, "D0", "round-robin")
+    c.fabric("l", "AXI4-Lite", 32, width, "D0", "round-robin")
     c.bridge("b2", 0x2000_4000, pass_through=False, template="bag_axi2axil")
     c.link("a", "b2", 0).link("b2", "l", 0).option("b2", **AXIL_NA)
-    c.decode("b2", "DECERR", alias=(alias_base, 0x2000, 0x2000_4000, "always"))
-    c.slave("s2", "AXI4-Lite", 32, 32, "D0").link("l", "s2", 0).option("s2", **AXIL_NA)
-    for t in ("b2", "s2"):
-        c.region(t, "r0", 0x2000_4000, 0x2000)
+    c.decode("b2", "DECERR", alias=(alias_base, 0x2000, 0x2000_6000, "always"))
+    c.slave("s2", "AXI4-Lite", 32, width, "D0").link("l", "s2", 0).option("s2", **AXIL_NA)
+    c.region("b2", "r0", 0x2000_4000, 0x4000)
+    c.region("s2", "r0", 0x2000_6000, 0x2000)
     return c.data
 
 
@@ -752,8 +753,11 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
      ["Memory_Map row 8: s2 0x2000_2000..0x2000_3FFF is at offset 0x0000_1000 from the window base 0x2000_1000 that l decodes from, which is not aligned to its size 0x0000_2000: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to 0x0000_2000, or make the region at most 0x0000_1000 (MM-WINDOW-ALIGN)"]),
     ("MM-WINDOW-ALIGN-aligned", _window_off_region(0x2000_0000), []),
     ("DEC-ALIAS-WINDOW", _alias_below_window(),
-     ["Address_Decode row 6: alias 0x2000_0000..0x2000_1FFF is below the window base 0x2000_4000 that l decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error instead. Move the alias to or above 0x2000_4000 (DEC-ALIAS-WINDOW)"]),
-    ("DEC-ALIAS-WINDOW-above", _alias_below_window(0x2000_6000), []),
+     ["Address_Decode row 6: alias 0x2000_2000..0x2000_3FFF is below the window base 0x2000_4000 that l decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error, or the default slave of l, instead. Move the alias to or above 0x2000_4000 (DEC-ALIAS-WINDOW)"]),
+    ("DEC-ALIAS-WINDOW-at-base", _alias_below_window(0x2000_4000), []),
+    ("DEC-ALIAS-WINDOW-range", _alias_below_window(0x2001_C000, width=16),
+     ["Address_Decode row 6: alias 0x2001_C000..0x2001_DFFF exceeds the 16-bit address space of l (offsets from 0x2000_4000), so bag generate could not encode it. Move the alias below 0x2001_4000 (DEC-ALIAS-WINDOW)"]),
+    ("DEC-ALIAS-WINDOW-range-top", _alias_below_window(0x2001_2000, width=16), []),
     ("DEC-ALIAS-OVERLAP", [("Address_Decode", 5, "Alias base (hex)", "0x8000_0000")],
      ["Address_Decode row 5: alias 0x8000_0000..0x8003_FFFF overlaps ddr0 mem on main_xbar (DEC-ALIAS-OVERLAP)"]),
     ("DEC-ALIAS-ENABLE", [("Address_Decode", 5, "Alias enable", "remap_i")],
