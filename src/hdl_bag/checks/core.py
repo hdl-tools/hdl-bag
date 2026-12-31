@@ -83,6 +83,7 @@ RULES: Final[dict[str, Severity]] = {
     "MM-SIZE-NOT-POW2": E,
     "MM-MISALIGNED": E,
     "MM-ADDR-RANGE": E,
+    "MM-WINDOW-ALIGN": E,
     "MM-SLAVE-ALIGN": E,
     "MM-SMALL-AXI": W,
     "MM-SMALL-AHB": E,
