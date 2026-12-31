@@ -931,6 +931,14 @@ answers. Use it when a real slave should see stray accesses, for example to log 
 The default slave must be a slave on the same fabric, and \col{Default slave} must be
 blank with any other miss response (\ruleid{DEC-DEFAULT-SLAVE}).
 
+The default slave may be a bridge, which then carries every miss to the fabric below. That
+fabric must hold every address of this one (\ruleid{DEC-DEFAULT-BRIDGE}): a bridge keeps
+only the low address bits of the fabric below, so a miss it cannot hold would wrap onto
+another address there, perhaps a slave. So the fabric below must have an address at least
+as wide, and a bridge with \col{Pass-through address} \code{N} can be a default slave only
+if its window base is where this fabric's addresses start (0, unless this fabric is itself
+behind such a bridge).
+
 Every master port needs exactly one row (\ruleid{DEC-MISSING-ROW},
 \ruleid{DEC-DUPLICATE}), and the name must be a connected master or bridge
 (\ruleid{DEC-UNKNOWN-MASTER}).
@@ -953,9 +961,9 @@ Fill all four alias columns, or none (\ruleid{VALUE-MISSING}). The rules:
   (\ruleid{DEC-ALIAS-TARGET}).
 \item On a fabric behind a bridge with \col{Pass-through address} \code{N}, the alias
   window must not lie below the window base the fabric decodes from
-  (\ruleid{DEC-ALIAS-WINDOW}): the fabric sees offsets from it. An alias there is not
-  always unreachable: a bridge that is its upstream fabric's default slave carries misses
-  below its window too. On any fabric, the alias window must also fit in the fabric's
+  (\ruleid{DEC-ALIAS-WINDOW}): the fabric sees offsets from it. Only a miss sent through
+  a bridge that is a default slave could reach such an alias, and
+  \ruleid{DEC-DEFAULT-BRIDGE} refuses that bridge. On any fabric, the alias window must also fit in the fabric's
   address width, counted from that window base (the same rule).
 \item \col{Alias enable} is \code{always}, or the name of an input listed in
   \setting{Extra top-level inputs} on \sheet{Wrapper} (\ruleid{DEC-ALIAS-ENABLE}).

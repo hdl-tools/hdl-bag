@@ -63,6 +63,12 @@ def _window_offset(ctx: Context, fabric: str, depth: int = 0) -> int:
     return 0
 
 
+def _addr_width(ctx: Context, fabric: str) -> int | None:
+    row = ctx.fabric_row(fabric)
+    width = ctx.integer(row["Addr width (bits)"], minimum=1) if row else None
+    return width if isinstance(width, int) else None
+
+
 def _mixed(ctx: Context, fabric: str) -> bool:
     """FABRIC's masters see different translations (DEC-MIXED-TRANSLATION reports it), so
     no one window offset applies."""
@@ -392,6 +398,14 @@ def check_address_decode(ctx: Context, regions: list[Region]) -> None:
                     row["Default slave"],
                     f"default slave {default} is not a slave on {fabric}",
                 )
+            elif ctx.kinds.get(default) == "bridge" and (down := ctx.master_fabric.get(default)):
+                # D145 (review of #271): every miss goes through the bridge, which keeps only
+                # the low address bits of the fabric below (after its window base, for N).
+                up_w, down_w = (_addr_width(ctx, f) for f in (fabric, down))
+                lo, view = _window_offset(ctx, fabric), _bridge_view(ctx, default)
+                if up_w and down_w and (lo < view or lo + (1 << up_w) > view + (1 << down_w)):
+                    ctx.report("DEC-DEFAULT-BRIDGE", row["Default slave"],
+                               f"default slave {default} sends {down} addresses {_hex(view)}..{_hex(view + (1 << down_w) - 1)} only, but every miss of {m} on {fabric} ({_hex(lo)}..{_hex(lo + (1 << up_w) - 1)}) goes to it: the bridge keeps only the low address bits, so a miss outside that range would wrap onto an address on {down}. Make a slave the default slave of {m}, or use a bridge with Pass-through address Y onto a fabric whose address is as wide as {fabric}'s")  # fmt: skip
         elif default is not None and miss is not None:
             ctx.report(
                 "DEC-DEFAULT-SLAVE",
