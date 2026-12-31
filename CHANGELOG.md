@@ -28,10 +28,10 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
     an error (or the downstream fabric's default slave) instead of reaching its target. The
     rule also refuses an alias past the fabric's address width (offsets from the window
     base), which `bag generate` refused.
-  - `DEC-DEFAULT-BRIDGE` (error): a bridge as a default slave when the fabric below cannot
-    hold every address of the fabric above (narrower, or a Pass-through N window base
-    above where its addresses start). Every miss went through the bridge, which keeps only
-    the low address bits below, so a miss could wrap onto a slave there and write to it.
+  - `DEC-DEFAULT-BRIDGE` (error): a bridge as a default slave when a miss the fabric below
+    cannot hold would wrap onto one of its regions or alias windows. Every miss went
+    through the bridge, which keeps only the low address bits below (after the window base,
+    for Pass-through N), so such a miss reached a slave there and could write to it.
   - `FAB-APB3-SPLIT` (error): writes reach an APB3 bus split into narrower writes, either by
     a bus narrower than its word and than the master, or by a `bag_axi2ahb` fed by AXI4-Lite
     whose beat is wider than the word (byte writes). APB3 has no PSTRB, so each one stores
