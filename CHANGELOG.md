@@ -7,8 +7,8 @@ All notable changes to hdl-bag are recorded here. The format follows
 ## [Unreleased]
 
 **Upgrading from 1.0.0:** a workbook that 1.0.0 accepted can now fail `bag check` and
-`bag generate`. Six new rules are errors (`FAB-APB3-SPLIT`, `PORTOPT-PSTRB-SPLIT`,
-`MM-SMALL-AHB`, `BRIDGE-WINDOW-RANGE`, `DEC-ALIAS-PAGE`, `MM-WINDOW-ALIGN`), and `WRAP-FILE-HEADER` refuses a File header outside the workbook's folder.
+`bag generate`. Seven new rules are errors (`FAB-APB3-SPLIT`, `PORTOPT-PSTRB-SPLIT`,
+`MM-SMALL-AHB`, `BRIDGE-WINDOW-RANGE`, `DEC-ALIAS-PAGE`, `MM-WINDOW-ALIGN`, `DEC-ALIAS-WINDOW`), and `WRAP-FILE-HEADER` refuses a File header outside the workbook's folder.
 The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-WORD`).
 
 ### Added
@@ -21,6 +21,12 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
   - `MM-WINDOW-ALIGN` (error): a region behind a bridge with Pass-through address N whose
     offset from the window base is not aligned to its size. The fabric decodes offsets by
     base and mask, so it missed addresses in such a region (DECERR where the region is).
+  - `DEC-ALIAS-WINDOW` (error): an alias below the window base of the bridge with
+    Pass-through address N its fabric decodes from. The generator left such an alias out, so
+    when that bridge was its upstream fabric's default slave, a miss sent to the alias got
+    an error (or the downstream fabric's default slave) instead of reaching its target. The
+    rule also refuses an alias past the fabric's address width (offsets from the window
+    base), which `bag generate` refused.
   - `FAB-APB3-SPLIT` (error): writes reach an APB3 bus split into narrower writes, either by
     a bus narrower than its word and than the master, or by a `bag_axi2ahb` fed by AXI4-Lite
     whose beat is wider than the word (byte writes). APB3 has no PSTRB, so each one stores

@@ -102,6 +102,7 @@ RULES: Final[dict[str, Severity]] = {
     "DEC-ALIAS-SIZE": E,
     "DEC-ALIAS-PAGE": E,
     "DEC-ALIAS-TARGET": E,
+    "DEC-ALIAS-WINDOW": E,
     "DEC-ALIAS-OVERLAP": E,
     "DEC-ALIAS-ENABLE": E,
     "DEC-MIXED-TRANSLATION": E,

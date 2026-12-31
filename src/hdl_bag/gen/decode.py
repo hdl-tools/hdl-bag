@@ -9,7 +9,8 @@ a placeholder rule denies everything, and a placeholder alias is never enabled.
 
 A fabric reached through a pass-through N bridge decodes addresses relative to that
 bridge's window base: OFFSET is subtracted from every rule and alias address. Regions
-below the window cannot be reached through the bridge and are left out.
+(MM-ADDR-RANGE) and aliases (DEC-ALIAS-WINDOW, D144) below the window are refused by
+`bag check`; the filters below only keep a placeholder table well formed.
 """
 
 from dataclasses import dataclass

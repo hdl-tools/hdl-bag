@@ -18,6 +18,7 @@
 \checkrule{DEC-ALIAS-PAGE}{error}{Address\_Decode row 5: alias 0x0000\_0000..0x0000\_07FF maps to 0x1000\_0800, another offset in its 4 KB page, on AXI fabric main\_xbar: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)}
 \checkrule{DEC-ALIAS-SIZE}{error}{Address\_Decode row 5: alias size 0x0003\_0000 must be a power of 2 with base and target aligned to it (DEC-ALIAS-SIZE)}
 \checkrule{DEC-ALIAS-TARGET}{error}{Address\_Decode row 5: alias target 0x2000\_0000..0x2003\_FFFF is not inside one region on main\_xbar (DEC-ALIAS-TARGET)}
+\checkrule{DEC-ALIAS-WINDOW}{error}{Address\_Decode row 6: alias 0x2000\_2000..0x2000\_3FFF is below the window base 0x2000\_4000 that l decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error, or the default slave of l, instead. Move the alias to or above 0x2000\_4000 (DEC-ALIAS-WINDOW)}
 \checkrule{DEC-DEFAULT-SLAVE}{error}{Address\_Decode row 6: Miss response default-slave needs a Default slave (DEC-DEFAULT-SLAVE)}
 \checkrule{DEC-DUPLICATE}{error}{Address\_Decode row 14: dma0 already has a row (6) (DEC-DUPLICATE)}
 \checkrule{DEC-MISS-RESP}{error}{Address\_Decode row 6: PSLVERR does not suit AXI4 fabric main\_xbar (DECERR, SLVERR, default-slave) (DEC-MISS-RESP)}

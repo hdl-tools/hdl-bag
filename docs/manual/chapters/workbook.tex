@@ -951,6 +951,12 @@ Fill all four alias columns, or none (\ruleid{VALUE-MISSING}). The rules:
   (\ruleid{DEC-ALIAS-OVERLAP}).
 \item The target window must lie inside one region on the fabric
   (\ruleid{DEC-ALIAS-TARGET}).
+\item On a fabric behind a bridge with \col{Pass-through address} \code{N}, the alias
+  window must not lie below the window base the fabric decodes from
+  (\ruleid{DEC-ALIAS-WINDOW}): the fabric sees offsets from it. An alias there is not
+  always unreachable: a bridge that is its upstream fabric's default slave carries misses
+  below its window too. On any fabric, the alias window must also fit in the fabric's
+  address width, counted from that window base (the same rule).
 \item \col{Alias enable} is \code{always}, or the name of an input listed in
   \setting{Extra top-level inputs} on \sheet{Wrapper} (\ruleid{DEC-ALIAS-ENABLE}).
 \end{itemize}

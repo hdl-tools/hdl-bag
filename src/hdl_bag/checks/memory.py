@@ -63,6 +63,14 @@ def _window_offset(ctx: Context, fabric: str, depth: int = 0) -> int:
     return 0
 
 
+def _mixed(ctx: Context, fabric: str) -> bool:
+    """FABRIC's masters see different translations (DEC-MIXED-TRANSLATION reports it), so
+    no one window offset applies."""
+    views = {_bridge_view(ctx, m) if ctx.kinds.get(m) == "bridge" else 0
+             for m in ctx.fabric_masters.get(fabric, [])}  # fmt: skip
+    return len(views) > 1
+
+
 def _bridge_view(ctx: Context, bridge: str, depth: int = 0) -> int:
     """The offset the addresses BRIDGE sends downstream are relative to: its window base for
     pass-through N, else whatever its upstream fabric decodes (0: system addresses)."""
@@ -163,20 +171,11 @@ def check_memory_map(ctx: Context) -> list[Region]:
             continue
         # D141: the fabric matches offsets by base and mask, so each must be size-aligned too.
         # An alias needs no rule of its own: its target lies in a region at least its size.
-        mixed = (
-            len(
-                {
-                    _bridge_view(ctx, m) if ctx.kinds.get(m) == "bridge" else 0
-                    for m in ctx.fabric_masters.get(fabric, [])
-                }
-            )
-            > 1
-        )  # DEC-MIXED-TRANSLATION
         # Moving the region cannot help: its base is size-aligned, so only the window's
         # alignment (OFF's lowest set bit) counts. Reported, not dropped, so the bridge
         # window that holds it still reaches it (review of #269).
         off = base - offset
-        if off % size and not mixed:
+        if off % size and not _mixed(ctx, fabric):
             ctx.report("MM-WINDOW-ALIGN", row["Base (hex)"],
                        f"{target} {r.span()} is at offset {_hex(off)} from the window base {_hex(offset)} that {fabric} decodes from, which is not aligned to its size {_hex(size)}: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to {_hex(size)}, or make the region at most {_hex(off & -off)}")  # fmt: skip
         if ctx.kinds[target] == "slave":
@@ -407,6 +406,19 @@ def check_address_decode(ctx: Context, regions: list[Region]) -> None:
                        f"alias size {_hex(a_size)} must be a power of 2 with base and target aligned to it")  # fmt: skip
             continue
         end = a_base + a_size - 1
+        # D144 (D143): the fabric decodes offsets from the window base, so an alias below it
+        # has no encoding; a default-slave bridge still carries misses there.
+        offset = _window_offset(ctx, fabric)
+        frow = ctx.fabric_row(fabric)
+        f_addr = ctx.integer(frow["Addr width (bits)"], minimum=1) if frow else None
+        if a_base < offset and not _mixed(ctx, fabric):
+            ctx.report("DEC-ALIAS-WINDOW", alias["Alias base (hex)"],
+                       f"alias {_hex(a_base)}..{_hex(end)} is below the window base {_hex(offset)} that {fabric} decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error, or the default slave of {fabric}, instead. Move the alias to or above {_hex(offset)}")  # fmt: skip
+        # As a region's (MM-ADDR-RANGE): past the address width, bag generate refused it (D98).
+        elif isinstance(f_addr, int) and end - offset >= 1 << f_addr and not _mixed(ctx, fabric):
+            where = f" (offsets from {_hex(offset)})" if offset else ""
+            ctx.report("DEC-ALIAS-WINDOW", alias["Alias base (hex)"],
+                       f"alias {_hex(a_base)}..{_hex(end)} exceeds the {f_addr}-bit address space of {fabric}{where}, so bag generate could not encode it. Move the alias below {_hex(offset + (1 << f_addr))}")  # fmt: skip
         # D139 (nightly seed 202612290023): the fabric translates a burst's start only, so a
         # burst that runs on past an alias that moves its 4 KB page offset can cross 4 KB.
         if proto in AXI_FAMILY and (a_base - a_to) % 4096:
