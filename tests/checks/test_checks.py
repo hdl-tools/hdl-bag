@@ -236,16 +236,17 @@ def _window_off_region(window: int = 0x2000_1000) -> SpecData:
 
 
 def _alias_below_window(alias_base: int = 0x2000_2000, width: int = 32) -> SpecData:
-    """D143/D144: bag_axi2axil b2 (Pass-through address N, window 0x2000_4000 + 16 KB) is
-    m0's default slave, so m0's misses cross it; on l (WIDTH-bit addresses), b2's alias at
-    ALIAS_BASE maps 8 KB onto s2 at 0x2000_6000. The fabric decodes offsets from the window
-    base, so an alias below it cannot be encoded and the generator left it out (sim: DECERR
-    where the model reaches s2); one past WIDTH bits made bag generate fail (review of #271)."""
+    """D143/D144: behind bag_axi2axil b2 (Pass-through address N, window 0x2000_4000 + 16 KB)
+    on l (WIDTH-bit addresses), b2's alias at ALIAS_BASE maps 8 KB onto s2 at 0x2000_6000.
+    The fabric decodes offsets from the window base, so an alias below it cannot be encoded
+    and the generator left it out: with b2 as m0's default slave the model reached s2 where
+    the RTL gave DECERR (sim). One past WIDTH bits
+    made bag generate fail (review of #271)."""
     c = Cfg("aliaswin", phase=5)
     c.domain("D0", "clk_0", "rst_0_n")
     c.fabric("a", "AXI4", 32, 32, "D0", "round-robin")
     c.master("m0", "AXI4", 32, 32, "D0").link("m0", "a", 0)
-    c.decode("m0", "default-slave", default="b2").option("m0", **AXI4_NA)
+    c.decode("m0", "DECERR").option("m0", **AXI4_NA)
     c.fabric("l", "AXI4-Lite", 32, width, "D0", "round-robin")
     c.bridge("b2", 0x2000_4000, pass_through=False, template="bag_axi2axil")
     c.link("a", "b2", 0).link("b2", "l", 0).option("b2", **AXIL_NA)
@@ -253,6 +254,49 @@ def _alias_below_window(alias_base: int = 0x2000_2000, width: int = 32) -> SpecD
     c.slave("s2", "AXI4-Lite", 32, width, "D0").link("l", "s2", 0).option("s2", **AXIL_NA)
     c.region("b2", "r0", 0x2000_4000, 0x4000)
     c.region("s2", "r0", 0x2000_6000, 0x2000)
+    return c.data
+
+
+def _default_bridge(pass_through: bool, width: int, base: int = 0x2000_0000) -> SpecData:
+    """D145/D146: m0's misses on the 32-bit fabric a go to bridge b2, onto l with WIDTH-bit
+    addresses, where s2 has 4 KB at BASE. The bridge (after subtracting its window base, for
+    Pass-through N) keeps the low WIDTH bits, so a miss l cannot hold wraps, and one that
+    wraps onto s2 reaches it where the model says error (sim, with s2 at offset 0xA000 of a
+    16-bit l: m0 W 0xFFFF_FFFC reached s2). A wrap that reaches nothing is harmless."""
+    c = Cfg("dfltbr", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("a", "AXI4", 32, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "a", 0)
+    c.decode("m0", "default-slave", default="b2").option("m0", **AXI4_NA)
+    c.fabric("l", "AXI4-Lite", 32, width, "D0", "round-robin")
+    c.bridge("b2", base, pass_through=pass_through, template="bag_axi2axil")
+    c.link("a", "b2", 0).link("b2", "l", 0).option("b2", **AXIL_NA).decode("b2", "DECERR")
+    c.slave("s2", "AXI4-Lite", 32, width, "D0").link("l", "s2", 0).option("s2", **AXIL_NA)
+    for t in ("b2", "s2"):
+        c.region(t, "r0", base, 0x1000)
+    return c.data
+
+
+def _default_bridge_chain(width: int) -> SpecData:
+    """D146: l sits behind Pass-through N bridge bn (window 0x2000_0000), so it decodes
+    0x2000_0000 + 16 bits; bn's misses on l go to Pass-through Y bridge b3 onto APB p with
+    WIDTH-bit addresses, where s3 has 4 KB at offset 0x1000."""
+    c = Cfg("dfltch", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("a", "AXI4", 32, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "a", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.fabric("l", "AXI4-Lite", 32, 16, "D0", "round-robin")
+    c.bridge("bn", 0x2000_0000, pass_through=False, template="bag_axi2axil")
+    c.link("a", "bn", 0).link("bn", "l", 0).option("bn", **AXIL_NA)
+    c.decode("bn", "default-slave", default="b3")
+    c.fabric("p", "APB4", 32, width, "D0")
+    c.bridge("b3", 0x2000_1000, template="bag_axi2apb")
+    c.link("l", "b3", 0).link("b3", "p", 0).decode("b3", "PSLVERR").option("b3", **APB4_NA)
+    c.slave("s3", "APB4", 32, width, "D0").link("p", "s3", 0).option("s3", **APB4_NA)
+    c.region("bn", "w", 0x2000_0000, 0x2000)
+    c.region("b3", "w", 0x2000_1000, 0x1000)
+    c.region("s3", "regs", 0x2000_1000, 0x1000)
     return c.data
 
 
@@ -752,6 +796,16 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
     ("MM-WINDOW-ALIGN", _window_off_region(),
      ["Memory_Map row 8: s2 0x2000_2000..0x2000_3FFF is at offset 0x0000_1000 from the window base 0x2000_1000 that l decodes from, which is not aligned to its size 0x0000_2000: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to 0x0000_2000, or make the region at most 0x0000_1000 (MM-WINDOW-ALIGN)"]),
     ("MM-WINDOW-ALIGN-aligned", _window_off_region(0x2000_0000), []),
+    ("DEC-DEFAULT-BRIDGE", _default_bridge(False, 16),
+     ["Address_Decode row 5: default slave b2 carries misses on a (0x0000_0000..0xFFFF_FFFF) to l, which holds 0x2000_0000..0x2000_FFFF: the bridge keeps only the low address bits, so a miss at 0x0000_0000 would reach s2 r0 instead of an error. Make a slave the default slave of m0, or widen l's address (DEC-DEFAULT-BRIDGE)"]),
+    ("DEC-DEFAULT-BRIDGE-narrow", _default_bridge(True, 30),
+     ["Address_Decode row 5: default slave b2 carries misses on a (0x0000_0000..0xFFFF_FFFF) to l, which holds 0x0000_0000..0x3FFF_FFFF: the bridge keeps only the low address bits, so a miss at 0x6000_0000 would reach s2 r0 instead of an error. Make a slave the default slave of m0, or widen l's address (DEC-DEFAULT-BRIDGE)"]),
+    ("DEC-DEFAULT-BRIDGE-wide", _default_bridge(True, 32), []),
+    ("DEC-DEFAULT-BRIDGE-window-0", _default_bridge(False, 32, 0x0), []),
+    ("DEC-DEFAULT-BRIDGE-equal-width", _default_bridge(False, 32), []),
+    ("DEC-DEFAULT-BRIDGE-chain", _default_bridge_chain(13),
+     ["Address_Decode row 6: default slave b3 carries misses on l (0x2000_0000..0x2000_FFFF) to p, which holds 0x2000_0000..0x2000_1FFF: the bridge keeps only the low address bits, so a miss at 0x2000_3000 would reach s3 regs instead of an error. Make a slave the default slave of bn, or widen p's address (DEC-DEFAULT-BRIDGE)"]),
+    ("DEC-DEFAULT-BRIDGE-chain-wide", _default_bridge_chain(16), []),
     ("DEC-ALIAS-WINDOW", _alias_below_window(),
      ["Address_Decode row 6: alias 0x2000_2000..0x2000_3FFF is below the window base 0x2000_4000 that l decodes from: the fabric sees addresses as offsets from it, so the alias cannot be decoded and an access to it (a miss sent through a bridge that is a default slave) would get an error, or the default slave of l, instead. Move the alias to or above 0x2000_4000 (DEC-ALIAS-WINDOW)"]),
     ("DEC-ALIAS-WINDOW-at-base", _alias_below_window(0x2000_4000), []),

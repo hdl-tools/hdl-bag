@@ -9,6 +9,7 @@ from hdl_bag.checks.basics import extra_inputs
 from hdl_bag.checks.context import Context
 from hdl_bag.protocols import AXI_FAMILY, DATA_WIDTHS, MISS_RESPONSES, OPTIONAL_SIGNALS
 from hdl_bag.reader.model import Row
+from hdl_bag.reader.values import parse_hex
 from hdl_bag.refmodel import unreachable_slaves
 
 if TYPE_CHECKING:
@@ -61,6 +62,46 @@ def _window_offset(ctx: Context, fabric: str, depth: int = 0) -> int:
         if upstream is not None and depth < len(ctx.raw.bridges):
             return _window_offset(ctx, upstream, depth + 1)
     return 0
+
+
+def _addr_width(ctx: Context, fabric: str) -> int | None:
+    row = ctx.fabric_row(fabric)
+    width = ctx.integer(row["Addr width (bits)"], minimum=1) if row else None
+    return width if isinstance(width, int) else None
+
+
+def _wrap_hit(
+    ctx: Context, regions: list[Region], down: str, lo: int, span: int, view: int, room: int
+) -> tuple[int, str] | None:
+    """D146: the first address of LO..LO+SPAN that the fabric DOWN cannot hold (it holds
+    VIEW..VIEW+ROOM) but that, kept to its low bits, lands on one of DOWN's regions or alias
+    windows, with what it lands on; None if no such miss can reach anything. Addresses the
+    upstream fabric decodes count too: an access its region denies (Access_Rules) goes to
+    the default slave as well, at its own address (refmodel fallback, D32)."""
+    targets = [
+        (r.base - view, r.end - view, f"{r.target} {r.name}") for r in regions if r.fabric == down
+    ]
+    for row in ctx.raw.address_decode:
+        owner = ctx.text(row["Master"], required=False)
+        if owner is None or ctx.master_fabric.get(owner) != down:
+            continue
+        try:
+            base, size = (parse_hex(row[k].value) for k in ("Alias base (hex)", "Alias size (hex)"))
+        except ValueError:
+            continue  # no alias, or a bad one its own rules report
+        targets.append(
+            (base - view, base + size - 1 - view, f"the alias of {owner} at {_hex(base)}")
+        )
+    outside = [(lo, min(view, lo + span)), (max(view + room, lo), lo + span)]
+    for a, b in outside:
+        if a >= b:
+            continue
+        x = (a - view) % room  # where A lands; the rest follows on, wrapping at ROOM
+        for t0, t1, what in targets:
+            s = a if t0 <= x <= t1 else a + (t0 - x) % room
+            if s < b:
+                return s, what
+    return None
 
 
 def _mixed(ctx: Context, fabric: str) -> bool:
@@ -392,6 +433,18 @@ def check_address_decode(ctx: Context, regions: list[Region]) -> None:
                     row["Default slave"],
                     f"default slave {default} is not a slave on {fabric}",
                 )
+            elif ctx.kinds.get(default) == "bridge" and (down := ctx.master_fabric.get(default)):
+                # D145/D146: every miss goes through the bridge, which keeps only the low
+                # address bits of the fabric below (after its window base, for N).
+                up_w, down_w = (_addr_width(ctx, f) for f in (fabric, down))
+                lo, view = _window_offset(ctx, fabric), _bridge_view(ctx, default)
+                if (
+                    up_w
+                    and down_w
+                    and (wrap := _wrap_hit(ctx, regions, down, lo, 1 << up_w, view, 1 << down_w))
+                ):
+                    ctx.report("DEC-DEFAULT-BRIDGE", row["Default slave"],
+                               f"default slave {default} carries misses on {fabric} ({_hex(lo)}..{_hex(lo + (1 << up_w) - 1)}) to {down}, which holds {_hex(view)}..{_hex(view + (1 << down_w) - 1)}: the bridge keeps only the low address bits, so a miss at {_hex(wrap[0])} would reach {wrap[1]} instead of an error. Make a slave the default slave of {m}, or widen {down}'s address")  # fmt: skip
         elif default is not None and miss is not None:
             ctx.report(
                 "DEC-DEFAULT-SLAVE",

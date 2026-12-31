@@ -931,6 +931,13 @@ answers. Use it when a real slave should see stray accesses, for example to log 
 The default slave must be a slave on the same fabric, and \col{Default slave} must be
 blank with any other miss response (\ruleid{DEC-DEFAULT-SLAVE}).
 
+The default slave may be a bridge, which then carries every miss to the fabric below. A
+bridge keeps only the low address bits of that fabric (after subtracting its window base,
+with \col{Pass-through address} \code{N}), so a miss outside the addresses it holds wraps
+onto another address there. Where that lands on a region or an alias window, the miss
+would reach a slave instead of an error, and the workbook is refused
+(\ruleid{DEC-DEFAULT-BRIDGE}; the message names one such miss).
+
 Every master port needs exactly one row (\ruleid{DEC-MISSING-ROW},
 \ruleid{DEC-DUPLICATE}), and the name must be a connected master or bridge
 (\ruleid{DEC-UNKNOWN-MASTER}).
@@ -953,9 +960,8 @@ Fill all four alias columns, or none (\ruleid{VALUE-MISSING}). The rules:
   (\ruleid{DEC-ALIAS-TARGET}).
 \item On a fabric behind a bridge with \col{Pass-through address} \code{N}, the alias
   window must not lie below the window base the fabric decodes from
-  (\ruleid{DEC-ALIAS-WINDOW}): the fabric sees offsets from it. An alias there is not
-  always unreachable: a bridge that is its upstream fabric's default slave carries misses
-  below its window too. On any fabric, the alias window must also fit in the fabric's
+  (\ruleid{DEC-ALIAS-WINDOW}): the fabric sees offsets from it. A miss sent through a
+  bridge that is a default slave can reach such an alias. On any fabric, the alias window must also fit in the fabric's
   address width, counted from that window base (the same rule).
 \item \col{Alias enable} is \code{always}, or the name of an input listed in
   \setting{Extra top-level inputs} on \sheet{Wrapper} (\ruleid{DEC-ALIAS-ENABLE}).
