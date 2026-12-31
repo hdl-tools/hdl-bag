@@ -199,6 +199,19 @@ the fabric, and the reads through \code{bag_axi2ahb}.
   burst may run on past the end of the alias; translated, it must still not cross 4~KB on
   AXI. So on an AXI4 or AXI4-Lite fabric an alias must keep the offset in its 4~KB page
   (\ruleid{DEC-ALIAS-PAGE}): an alias of 4~KB or more always does.
+
+  A bridge with \col{Pass-through address} N subtracts its window base too. Its regions'
+  offsets must be aligned to their sizes (\ruleid{MM-WINDOW-ALIGN}), but no burst rule is
+  needed, even when the window base is not 4~KB aligned. It subtracts the base
+  from each transfer after it has split the burst: \code{bag_axi2axil} and
+  \code{bag_axi2apb} split bursts into single transfers first, and \code{bag_ahb2axi} and
+  \code{bag_apb2axi} send one transfer at a time. \code{bag_axi2ahb} keeps a burst
+  together, but its window base is 1~KB aligned. The base is that of the bridge's lowest
+  region (\ruleid{BRIDGE-WINDOW-BASE}). That region must reach an AHB region on the far
+  side (\ruleid{BRIDGE-WINDOW-EMPTY}), which lies at or above the base
+  (\ruleid{MM-ADDR-RANGE}), is at least 1~KB (\ruleid{MM-SMALL-AHB}), and is aligned to its
+  size (\ruleid{MM-MISALIGNED}). So the offset moves no AHB burst boundary; the bridge
+  also starts a new burst at each 1~KB boundary.
 \item \textbf{What a slave sees.} A slave sees the address after alias translation and
   after the offset of a bridge with \col{Pass-through address} N. A slave with a narrow
   address port sees only the low bits. Its regions must lie in one aligned block of its

@@ -7,8 +7,8 @@ All notable changes to hdl-bag are recorded here. The format follows
 ## [Unreleased]
 
 **Upgrading from 1.0.0:** a workbook that 1.0.0 accepted can now fail `bag check` and
-`bag generate`. Five new rules are errors (`FAB-APB3-SPLIT`, `PORTOPT-PSTRB-SPLIT`,
-`MM-SMALL-AHB`, `BRIDGE-WINDOW-RANGE`, `DEC-ALIAS-PAGE`), and `WRAP-FILE-HEADER` refuses a File header outside the workbook's folder.
+`bag generate`. Six new rules are errors (`FAB-APB3-SPLIT`, `PORTOPT-PSTRB-SPLIT`,
+`MM-SMALL-AHB`, `BRIDGE-WINDOW-RANGE`, `DEC-ALIAS-PAGE`, `MM-WINDOW-ALIGN`), and `WRAP-FILE-HEADER` refuses a File header outside the workbook's folder.
 The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-WORD`).
 
 ### Added
@@ -18,6 +18,9 @@ The `demo_ss` sample now gives four warnings instead of two (two `PORTOPT-PSTRB-
     sit at different offsets in a 4 KB page. The fabric translates only the start of a
     burst, so a burst that runs on past the alias could cross 4 KB once translated (illegal
     AXI). An alias of 4 KB or more is never refused.
+  - `MM-WINDOW-ALIGN` (error): a region behind a bridge with Pass-through address N whose
+    offset from the window base is not aligned to its size. The fabric decodes offsets by
+    base and mask, so it missed addresses in such a region (DECERR where the region is).
   - `FAB-APB3-SPLIT` (error): writes reach an APB3 bus split into narrower writes, either by
     a bus narrower than its word and than the master, or by a `bag_axi2ahb` fed by AXI4-Lite
     whose beat is wider than the word (byte writes). APB3 has no PSTRB, so each one stores

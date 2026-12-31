@@ -161,6 +161,21 @@ def check_memory_map(ctx: Context) -> list[Region]:
             ctx.report("MM-ADDR-RANGE", row["Base (hex)"],
                        f"{target} {r.span()} exceeds the {f_addr}-bit address space of {fabric}{seen}")  # fmt: skip
             continue
+        # D141: the fabric matches offsets by base and mask, so each must be size-aligned too.
+        # An alias needs no rule of its own: its target lies in a region at least its size.
+        mixed = (
+            len(
+                {
+                    _bridge_view(ctx, m) if ctx.kinds.get(m) == "bridge" else 0
+                    for m in ctx.fabric_masters.get(fabric, [])
+                }
+            )
+            > 1
+        )  # DEC-MIXED-TRANSLATION
+        if (base - offset) % size and not mixed:
+            ctx.report("MM-WINDOW-ALIGN", row["Base (hex)"],
+                       f"{target} {r.span()} is at offset {_hex(base - offset)} from the window base {_hex(offset)} that {fabric} decodes from, which is not aligned to its size {_hex(size)}: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to {_hex(size)}, or move the region")  # fmt: skip
+            continue
         if ctx.kinds[target] == "slave":
             s_addr = ctx.integer(ctx.defs[target]["Addr width (bits)"], minimum=1)
             if isinstance(s_addr, int) and size > 1 << s_addr:

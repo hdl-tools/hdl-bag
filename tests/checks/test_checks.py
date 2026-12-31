@@ -215,6 +215,45 @@ def _alias_off_page(proto: str) -> SpecData:
     return c.data
 
 
+def _axi2ahb_window_off_1kb() -> SpecData:
+    """D140: bag_axi2ahb with Pass-through address N and a window base 0x200 into a 1 KB
+    page. The checks refuse it, so the bridge's offset never moves an AHB 1 KB boundary (the
+    manual's limits chapter relies on this)."""
+    c = Cfg("winahb", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("a", "AXI4", 32, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "a", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.fabric("h", "AHB-Lite", 32, 32, "D0")
+    c.bridge("b1", 0x1000_0200, pass_through=False, template="bag_axi2ahb")
+    c.link("a", "b1", 0).link("b1", "h", 0).decode("b1", "HRESP_ERROR")
+    c.option("b1", **AHB_MASTER_NA)
+    c.region("b1", "w1", 0x1000_0200, 0x200)
+    c.slave("s1", "AHB-Lite", 32, 32, "D0").link("h", "s1", 0).option("s1", **AHB_SLAVE_NA)
+    c.region("s1", "r1", 0x1000_0000, 0x400)
+    return c.data
+
+
+def _window_off_region(window: int = 0x2000_0800) -> SpecData:
+    """D141: bag_axi2axil with Pass-through address N and its window at WINDOW; behind it s2
+    has a 2 KB region at the window base and a 4 KB one right after. At 0x2000_0800 the
+    4 KB region sits at offset 0x800, which a base/mask decoder cannot match (formal: DECERR
+    at fabric 0x1400)."""
+    c = Cfg("winreg", phase=5)
+    c.domain("D0", "clk_0", "rst_0_n")
+    c.fabric("a", "AXI4", 32, 32, "D0", "round-robin")
+    c.master("m0", "AXI4", 32, 32, "D0").link("m0", "a", 0).decode("m0", "DECERR")
+    c.option("m0", **AXI4_NA)
+    c.fabric("l", "AXI4-Lite", 32, 32, "D0", "round-robin")
+    c.bridge("b2", window, pass_through=False, template="bag_axi2axil")
+    c.link("a", "b2", 0).link("b2", "l", 0).decode("b2", "DECERR").option("b2", **AXIL_NA)
+    c.slave("s2", "AXI4-Lite", 32, 32, "D0").link("l", "s2", 0).option("s2", **AXIL_NA)
+    for t in ("b2", "s2"):
+        c.region(t, "r0", window, 0x800)
+        c.region(t, "r1", 0x2000_1000, 0x1000)
+    return c.data
+
+
 def _denied_default_slave(width: int = 32) -> SpecData:
     """D138: the only master on x is denied s0 by Access_Rules, but s0 is its default slave,
     so its misses reach s0 (D32). With an address WIDTH that s0's region fills, there is no
@@ -708,6 +747,18 @@ CASES: list[tuple[str, list[Edit] | SpecData, list[str]]] = [
     ("DEC-ALIAS-PAGE-axi4-lite", _alias_off_page("AXI4-Lite"),
      ["Address_Decode row 5: alias 0x0000_0000..0x0000_07FF maps to 0x1000_0800, another offset in its 4 KB page, on AXI fabric x: a burst that runs on past the alias would cross 4 KB once translated. Make the alias at least 4 KB, or give its base and target the same offset in a 4 KB page (DEC-ALIAS-PAGE)"]),
     ("DEC-ALIAS-PAGE-ahb", _alias_off_page("AHB-Lite"), []),
+    ("MM-WINDOW-ALIGN", _window_off_region(),
+     ["Memory_Map row 5: b2 region r0 is smaller than 4 KB on AXI fabric a (MM-SMALL-AXI)",
+      "Memory_Map row 6: b2 window 0x2000_1000..0x2000_1FFF reaches no region on l (BRIDGE-WINDOW-EMPTY)",
+      "Memory_Map row 7: s2 region r0 is smaller than 4 KB on AXI fabric l (MM-SMALL-AXI)",
+      "Memory_Map row 8: s2 0x2000_1000..0x2000_1FFF is at offset 0x0000_0800 from the window base 0x2000_0800 that l decodes from, which is not aligned to its size 0x0000_1000: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to 0x0000_1000, or move the region (MM-WINDOW-ALIGN)"]),
+    ("MM-WINDOW-ALIGN-aligned", _window_off_region(0x2000_0000),
+     ["Memory_Map row 5: b2 region r0 is smaller than 4 KB on AXI fabric a (MM-SMALL-AXI)",
+      "Memory_Map row 7: s2 region r0 is smaller than 4 KB on AXI fabric l (MM-SMALL-AXI)"]),
+    ("BRIDGE-WINDOW-EMPTY-axi2ahb-off-1kb", _axi2ahb_window_off_1kb(),
+     ["Memory_Map row 5: b1 window 0x1000_0200..0x1000_03FF reaches no region on h (BRIDGE-WINDOW-EMPTY)",
+      "Memory_Map row 5: b1 region w1 is smaller than 4 KB on AXI fabric a (MM-SMALL-AXI)",
+      "Memory_Map row 6: s1 0x1000_0000..0x1000_03FF exceeds the 32-bit address space of h (offsets from 0x1000_0200) (MM-ADDR-RANGE)"]),
     ("DEC-ALIAS-OVERLAP", [("Address_Decode", 5, "Alias base (hex)", "0x8000_0000")],
      ["Address_Decode row 5: alias 0x8000_0000..0x8003_FFFF overlaps ddr0 mem on main_xbar (DEC-ALIAS-OVERLAP)"]),
     ("DEC-ALIAS-ENABLE", [("Address_Decode", 5, "Alias enable", "remap_i")],

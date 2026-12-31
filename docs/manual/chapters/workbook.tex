@@ -685,7 +685,10 @@ depth above 0 on them gives the warning \ruleid{BRIDGE-FIFO-IGNORED}.
   offsets from 0, so it can have a small address width. Its regions are still typed as
   system addresses on \sheet{Memory_Map}. They must not lie below the window base, and
   their offsets must fit in the downstream fabric's address width
-  (\ruleid{MM-ADDR-RANGE}).
+  (\ruleid{MM-ADDR-RANGE}). The fabric matches an offset by base and mask, so each
+  region's offset must be aligned to the region's size, as its base is
+  (\ruleid{MM-WINDOW-ALIGN}). A window base aligned to the largest region behind it
+  always is.
 \end{itemize}
 
 A chain of bridges works the same way: a pass-through \code{Y} bridge keeps the offset of
