@@ -75,9 +75,9 @@ def _wrap_hit(
 ) -> tuple[int, str] | None:
     """D146: the first address of LO..LO+SPAN that the fabric DOWN cannot hold (it holds
     VIEW..VIEW+ROOM) but that, kept to its low bits, lands on one of DOWN's regions or alias
-    windows, with what it lands on; None if no such miss can reach anything.
-    shortcut: counts addresses the upstream fabric decodes too, not only its misses; exclude
-    them if a working layout is ever refused for that."""
+    windows, with what it lands on; None if no such miss can reach anything. Addresses the
+    upstream fabric decodes count too: an access its region denies (Access_Rules) goes to
+    the default slave as well, at its own address (refmodel fallback, D32)."""
     targets = [
         (r.base - view, r.end - view, f"{r.target} {r.name}") for r in regions if r.fabric == down
     ]
