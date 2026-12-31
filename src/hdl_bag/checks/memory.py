@@ -172,10 +172,13 @@ def check_memory_map(ctx: Context) -> list[Region]:
             )
             > 1
         )  # DEC-MIXED-TRANSLATION
-        if (base - offset) % size and not mixed:
+        # Moving the region cannot help: its base is size-aligned, so only the window's
+        # alignment (OFF's lowest set bit) counts. Reported, not dropped, so the bridge
+        # window that holds it still reaches it (review of #269).
+        off = base - offset
+        if off % size and not mixed:
             ctx.report("MM-WINDOW-ALIGN", row["Base (hex)"],
-                       f"{target} {r.span()} is at offset {_hex(base - offset)} from the window base {_hex(offset)} that {fabric} decodes from, which is not aligned to its size {_hex(size)}: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to {_hex(size)}, or move the region")  # fmt: skip
-            continue
+                       f"{target} {r.span()} is at offset {_hex(off)} from the window base {_hex(offset)} that {fabric} decodes from, which is not aligned to its size {_hex(size)}: the fabric decodes by base and mask, so it would miss addresses in the region. Align the window base of the Pass-through N bridge to {_hex(size)}, or make the region at most {_hex(off & -off)}")  # fmt: skip
         if ctx.kinds[target] == "slave":
             s_addr = ctx.integer(ctx.defs[target]["Addr width (bits)"], minimum=1)
             if isinstance(s_addr, int) and size > 1 << s_addr:
