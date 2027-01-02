@@ -50,9 +50,9 @@ Applies to: `tests/formal_gen/test_formal_corpus.py` (`ALONE`, `ALONE_TIMEOUT_S`
 
 Context: Some of the D92 split tasks did not pass in nightly 43566745036: they timed out at DEEP_TIMEOUT_S, an engine died beside another solver, or a runner was lost. In nightly 43587180724, the split tasks took over 6000 s, two of them timing out at 7200 s on the shared runners.
 
-Decision: Those tasks run alone, one per runner (nightly.yml's corpus-alone job, marked alone), with ALONE_TIMEOUT_S. The D94 tasks join them, and ALONE_LONGER gives cpu0_reads 5 h. So does axi_adapters cover_wide (D130), which is not split.
+Decision: Those tasks run alone, one per runner (nightly.yml's corpus-alone job, marked alone), with ALONE_TIMEOUT_S. The D94 tasks join them, and ALONE_LONGER gives cpu0_reads 5 h. So does axi_adapters cover_wide (D130), which is not split. ALONE_LONGER also gives axi_adapters cover_ddr_writes 5 h (D148).
 
-Rationale: D93 (owner, 2026-11-14) for the first set; D94 (owner, 2026-11-15) for the tasks over 6000 s in nightly 43587180724, two of which timed out at 7200 s on the shared runners; D130 (owner, 2026-12-04) for cover_wide, the only shared task over 6000 s, which timed out at 7200 s in nightly 46908127626.
+Rationale: D93 (owner, 2026-11-14) for the first set; D94 (owner, 2026-11-15) for the tasks over 6000 s in nightly 43587180724, two of which timed out at 7200 s on the shared runners; D130 (owner, 2026-12-04) for cover_wide, the only shared task over 6000 s, which timed out at 7200 s in nightly 46908127626; D148 (owner, 2027-01-02) for cover_ddr_writes, which took 10201 to 12881 s alone on four nights and timed out at 14400 s in nightly 53214849805.
 
 ## Covers moved from protocol cover tasks to route jobs
 
