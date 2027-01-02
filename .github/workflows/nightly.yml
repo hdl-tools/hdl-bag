@@ -56,7 +56,7 @@ jobs:
       packages: read
 
   corpus-alone:
-    # D93: the formal corpus's alone tasks, one per runner with their 4 h SBY limit.
+    # D93: the formal corpus's alone tasks, one per runner with their 4 h SBY limit (5 h for ALONE_LONGER).
     if: ${{ !inputs.regress_only }}
     uses: ./.github/workflows/eda-shards.yml
     with:
