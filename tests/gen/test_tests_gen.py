@@ -692,6 +692,18 @@ def test_concurrent_traffic_has_time_for_a_long_chain_of_bridges() -> None:
     assert limit >= 500
 
 
+def test_back_pressure_has_time_for_narrow_bursts_under_stalls_on_both_sides() -> None:
+    """D147 (owner, 2027-01-02), seed 202612310045: three masters' words and bursts, split into
+    16-bit halves, took 196, 189 and 196 us over the three back-pressure phases (582 us in all)
+    against a limit of 500, and passed with a longer one. The limit is a few times that, to
+    catch a hang.
+    ADR-0010, "Generated test timeouts"."""
+    limit = next(
+        t.timeout_us for t in TESTS if t.name == "traffic_survives_back_pressure_on_every_channel"
+    )
+    assert limit >= 3 * 582
+
+
 @pytest.mark.parametrize(
     ("midpoint", "buffers"),
     [(None, False), ((0, "none"), False), ((0, "multicut-2"), True), ((2, "none"), True)],

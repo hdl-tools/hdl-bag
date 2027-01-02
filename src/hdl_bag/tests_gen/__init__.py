@@ -89,7 +89,8 @@ TESTS: tuple[GeneratedTest, ...] = (
         f.protocol == "AHB-Lite" and contention(s, f, secure_too=True) for f in s.fabrics)),
     GeneratedTest("concurrent_traffic_keeps_every_masters_data", 500, lambda s: any(
         private_plans(s, 8).values())),
-    GeneratedTest("traffic_survives_back_pressure_on_every_channel", 500, lambda s: any(
+    # ADR-0010, "Generated test timeouts".
+    GeneratedTest("traffic_survives_back_pressure_on_every_channel", 2000, lambda s: any(
         private_plans(s, 8).values())),
     # The body resets around each slave plain_word reaches (seeds 202611240036, 048).
     GeneratedTest("reset_during_traffic_leaves_nothing_behind", 1000,
