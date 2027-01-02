@@ -193,7 +193,10 @@ ALONE = {
     ("p3/axi_adapters", "cover_wide"),  # D130: unsplit, over 6000 s on the shared runners
 }  # fmt: skip
 ALONE_TIMEOUT_S = int(os.environ.get("BAG_ALONE_TIMEOUT_S", "14400"))
-ALONE_LONGER = {("golden/demo_ss", "cover_cpu0_reads"): 18000}
+ALONE_LONGER = {
+    ("golden/demo_ss", "cover_cpu0_reads"): 18000,
+    ("p3/axi_adapters", "cover_ddr_writes"): 18000,
+}
 
 
 def alone_timeout(config: str, task: str) -> int:
@@ -390,7 +393,11 @@ def test_a_split_task_still_short_runs_alone_for_four_hours() -> None:
 
     D130 (owner, 2026-12-04): axi_adapters cover_wide, unsplit, timed out at 7200 s at step 16
     in nightly 46908127626 (4965 to 6686 s on the nights before), the only shared task over
-    6000 s: it runs alone too."""
+    6000 s: it runs alone too.
+
+    D148 (owner, 2027-01-02): axi_adapters cover_ddr_writes timed out at 14400 s at step 24 in
+    nightly 53214849805 (12881, 10201, 11136 and 11938 s on the four nights before, the last on
+    the same commit): it gets 18000 s too."""
     assert {
         ("p3/axi_adapters", "cover_wide"),
         ("golden/demo_ss", "cover_cpu0_writes"), ("golden/demo_ss", "cover_cpu0_reads"),
@@ -405,8 +412,12 @@ def test_a_split_task_still_short_runs_alone_for_four_hours() -> None:
         ("p3/mixed_wide_to_narrow", "cover_rom_reads"),
     } == ALONE  # fmt: skip
     assert ALONE_TIMEOUT_S == 14400 or "BAG_ALONE_TIMEOUT_S" in os.environ
-    assert ALONE_LONGER == {("golden/demo_ss", "cover_cpu0_reads"): 18000}
+    assert ALONE_LONGER == {
+        ("golden/demo_ss", "cover_cpu0_reads"): 18000,
+        ("p3/axi_adapters", "cover_ddr_writes"): 18000,
+    }
     assert alone_timeout("golden/demo_ss", "cover_cpu0_reads") == 18000
+    assert alone_timeout("p3/axi_adapters", "cover_ddr_writes") == 18000
     assert alone_timeout("p3/axi_adapters", "cover_ddr_reads") == ALONE_TIMEOUT_S
     # The longest SBY limit and the run's setup fit in the job's limit.
     assert max(ALONE_LONGER.values()) + 20 * 60 <= 340 * 60
