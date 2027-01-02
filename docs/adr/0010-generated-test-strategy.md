@@ -10,9 +10,9 @@ Applies to: `src/hdl_bag/tests_gen/__init__.py` (`TESTS`) and `src/hdl_bag/tests
 
 Context: Each generated test has a timeout.
 
-Decision: Timeouts are a few times the longest run seen, so a deadlocked design fails within minutes instead of hanging CI. The timeout of an_error_on_any_beat_of_a_split_access_reaches_the_master (1000) rests on seed 202611240029.
+Decision: Timeouts are a few times the longest run seen, so a deadlocked design fails within minutes instead of hanging CI. The timeout of an_error_on_any_beat_of_a_split_access_reaches_the_master (1000) rests on seed 202611240029. That of traffic_survives_back_pressure_on_every_channel (2000) rests on seed 202612310045.
 
-Rationale: The route test on demo_ss, the largest config, stays under 1 ms of simulated time. Seed 202611240029: 12 pairs behind bag_axi2ahb byte writes took 342 us.
+Rationale: The route test on demo_ss, the largest config, stays under 1 ms of simulated time. Seed 202611240029: 12 pairs behind bag_axi2ahb byte writes took 342 us. Seed 202612310045 (D147): three masters' words and bursts in 16-bit halves took 582 us over the three back-pressure phases, against the earlier limit of 500.
 
 ## Arbiter test staggers the master starts
 
